@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ClassFlow · 网页设计原型（期末上机成果）</title>
+<style>
+  :root{
+    --bg:#f4f6fb; --card:#ffffff; --ink:#1f2937; --ink2:#64748b; --line:#e2e8f0;
+    --brand:#2563eb; --brand2:#0ea5e9; --ok:#16a34a; --warn:#d97706; --err:#dc2626;
+    --shadow:0 10px 34px rgba(15,23,42,.14); --radius:14px;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    line-height:1.65;-webkit-font-smoothing:antialiased;}
+
+  /* 顶部标识条 */
+  .topbar{position:sticky;top:0;z-index:50;background:linear-gradient(100deg,#1e3a8a,#2563eb 55%,#0ea5e9);
+    color:#fff;display:flex;align-items:center;gap:14px;padding:11px 22px;box-shadow:0 2px 10px rgba(30,58,138,.25);}
+  .topbar .logo{font-weight:800;font-size:18px;letter-spacing:.5px;}
+  .topbar .tag{font-size:12px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);
+    padding:3px 10px;border-radius:999px;}
+  .topbar .spacer{flex:1;}
+  .topbar button{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.4);color:#fff;
+    padding:6px 14px;border-radius:8px;cursor:pointer;font-size:13px;}
+  .topbar button:hover{background:rgba(255,255,255,.28);}
+
+  /* 模拟教材页面 */
+  .page{max-width:860px;margin:26px auto 120px;background:var(--card);border:1px solid var(--line);
+    border-radius:var(--radius);box-shadow:var(--shadow);padding:38px 46px 60px;}
+  .crumb{color:var(--ink2);font-size:13px;margin-bottom:18px;}
+  .page h1{font-size:27px;margin:0 0 6px;color:#0f172a;}
+  .page .meta{color:var(--ink2);font-size:13px;margin-bottom:26px;}
+  .page h2{font-size:19px;margin:30px 0 10px;padding-left:11px;border-left:4px solid var(--brand);}
+  .page p{color:#374151;font-size:15px;margin:10px 0;}
+  .page .note{background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:14px 18px;color:#1e40af;font-size:14px;margin:18px 0;}
+  .page .placeholder{background:repeating-linear-gradient(0deg,#f8fafc,#f8fafc 22px,#eef2f7 23px);
+    border:1px dashed #cbd5e1;border-radius:10px;height:96px;margin:14px 0;}
+  .figure{border:1px solid var(--line);border-radius:10px;padding:14px;margin:16px 0;text-align:center;color:var(--ink2);font-size:13px;background:#fbfdff;}
+  .figure b{color:#334155;}
+
+  /* 悬浮条 */
+  .dock{position:fixed;right:22px;bottom:26px;z-index:60;display:flex;flex-direction:column;gap:9px;}
+  .dock .main{width:60px;height:60px;border-radius:50%;border:none;cursor:pointer;color:#fff;font-weight:800;font-size:15px;
+    background:linear-gradient(140deg,var(--brand),var(--brand2));box-shadow:0 8px 22px rgba(37,99,235,.45);transition:transform .2s;}
+  .dock .main:hover{transform:scale(1.06);}
+  .dock .tools{display:flex;flex-direction:column;gap:7px;background:#fff;border:1px solid var(--line);
+    border-radius:16px;padding:9px;box-shadow:var(--shadow);}
+  .dock .tools[hidden]{display:none;}
+  .dock .tool{width:62px;padding:9px 2px 7px;border:none;background:transparent;border-radius:11px;cursor:pointer;
+    display:flex;flex-direction:column;align-items:center;gap:4px;color:#334155;}
+  .dock .tool:hover{background:#eff6ff;}
+  .dock .tool .ico{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:#fff;font-weight:700;font-size:13px;
+    background:linear-gradient(140deg,#3b82f6,#0ea5e9);}
+  .dock .tool.new .ico{background:linear-gradient(140deg,#16a34a,#22c55e);position:relative;}
+  .dock .tool.new .ico::after{content:"新";position:absolute;top:-7px;right:-9px;background:#dc2626;color:#fff;font-size:9px;
+    padding:1px 4px;border-radius:6px;font-weight:700;}
+  .dock .tool span.lbl{font-size:11px;font-weight:600;}
+
+  /* 通用弹层 */
+  .overlay{position:fixed;inset:0;z-index:100;background:rgba(15,23,42,.42);display:none;
+    align-items:center;justify-content:center;padding:20px;}
+  .overlay.open{display:flex;}
+  .modal{background:var(--card);width:min(720px,96vw);max-height:86vh;overflow:auto;border-radius:18px;box-shadow:var(--shadow);}
+  .modal .hd{display:flex;align-items:center;gap:10px;padding:18px 24px;border-bottom:1px solid var(--line);
+    background:linear-gradient(100deg,#f8fafc,#eff6ff);}
+  .modal .hd h3{margin:0;font-size:18px;}
+  .modal .hd .x{margin-left:auto;border:none;background:#e2e8f0;width:30px;height:30px;border-radius:50%;cursor:pointer;font-size:17px;color:#475569;}
+  .modal .hd .x:hover{background:#cbd5e1;}
+  .modal .bd{padding:22px 24px;}
+  .modal .ft{padding:14px 24px;border-top:1px solid var(--line);display:flex;gap:10px;justify-content:flex-end;background:#fbfcfe;}
+
+  .btn{border:none;border-radius:9px;padding:9px 16px;cursor:pointer;font-size:14px;font-weight:600;}
+  .btn.primary{background:var(--brand);color:#fff;}
+  .btn.primary:hover{background:#1d4ed8;}
+  .btn.ghost{background:#eef2f7;color:#334155;}
+  .btn.ghost:hover{background:#e2e8f0;}
+  .btn.ok{background:var(--ok);color:#fff;}
+  .btn.sm{padding:6px 11px;font-size:12px;}
+
+  .sub{color:var(--ink2);font-size:13px;margin:0 0 16px;}
+  table{width:100%;border-collapse:collapse;font-size:13px;}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);}
+  th{background:#f8fafc;color:#475569;font-weight:700;}
+  tr:hover td{background:#fafcff;}
+  .pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;}
+  .pill.ok{background:#dcfce7;color:#166534;}
+  .pill.warn{background:#fef3c7;color:#92400e;}
+  .pill.err{background:#fee2e2;color:#991b1b;}
+  .pill.info{background:#dbeafe;color:#1e40af;}
+
+  /* A4 统计 */
+  .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px;}
+  .kpi{background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:14px;text-align:center;}
+  .kpi .n{font-size:26px;font-weight:800;color:var(--brand);}
+  .kpi .t{font-size:12px;color:var(--ink2);}
+  .qhead{background:#f1f5f9;border-radius:10px;padding:12px 14px;font-size:14px;font-weight:600;margin-bottom:18px;}
+  .opt{margin:12px 0;}
+  .opt .row{display:flex;align-items:center;gap:10px;font-size:13px;}
+  .opt .tag{width:26px;height:26px;border-radius:7px;background:#e2e8f0;display:grid;place-items:center;font-weight:800;}
+  .opt.correct .tag{background:var(--ok);color:#fff;}
+  .opt .bar{flex:1;height:22px;background:#eef2f7;border-radius:6px;overflow:hidden;}
+  .opt .bar > i{display:block;height:100%;background:linear-gradient(90deg,#60a5fa,#2563eb);border-radius:6px;}
+  .opt.correct .bar > i{background:linear-gradient(90deg,#4ade80,#16a34a);}
+  .opt .cnt{width:82px;text-align:right;color:#475569;font-variant-numeric:tabular-nums;}
+  .opt.correct .cnt{color:var(--ok);font-weight:700;}
+  .rate{display:flex;align-items:baseline;gap:12px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;padding:14px 18px;margin:18px 0;}
+  .rate .big{font-size:34px;font-weight:800;color:var(--ok);}
+  .rate .desc{font-size:13px;color:#166534;}
+  .scope{background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:11px 14px;font-size:12.5px;color:#92400e;margin-bottom:16px;}
+  .empty{text-align:center;padding:34px 10px;color:var(--ink2);}
+  .empty .e{font-size:44px;opacity:.5;}
+
+  /* 档案包 */
+  .path{background:#0f172a;color:#93c5fd;font-family:Consolas,Monaco,monospace;font-size:12.5px;padding:10px 14px;border-radius:9px;margin-bottom:16px;word-break:break-all;}
+  .files{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
+  .file{border:1px solid var(--line);border-radius:10px;padding:11px;display:flex;flex-direction:column;gap:6px;background:#fbfdff;}
+  .file .fn{font-size:12px;font-weight:700;color:#334155;word-break:break-all;}
+  .file .fs{font-size:11px;color:var(--ink2);}
+  .privacy{background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:12px 14px;font-size:12.5px;color:#166534;margin-top:16px;}
+  .privacy code{background:#dcfce7;padding:1px 5px;border-radius:4px;}
+
+  .toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%) translateY(20px);z-index:200;
+    background:#0f172a;color:#fff;padding:11px 20px;border-radius:10px;font-size:13px;opacity:0;transition:.25s;pointer-events:none;}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+  .foot-note{font-size:12px;color:var(--ink2);margin-top:14px;}
+  @media(max-width:640px){.page{padding:24px 18px 90px;}.files{grid-template-columns:repeat(2,1fr);}.kpis{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo">ClassFlow · 网页设计原型</div>
+  <span class="tag">期末上机成果 · 演示稿</span>
+  <span class="tag">虚构数据</span>
+  <div class="spacer"></div>
+  <button type="button" id="specBtn">设计说明</button>
+</div>
+
+<div class="page">
+  <div class="crumb">数字教材 / 第 8 章 系统实施 / 8.2 课堂互动</div>
+  <h1>第 8 章　系统实施与课堂互动</h1>
+  <div class="meta">本节对应课堂：信息系统分析与设计 · 演示教材页面（ClassFlow 悬浮条将叠加在此页面上）</div>
+
+  <p>在系统实施阶段，除了完成功能编码，还需要关注课堂过程中的数据采集与数据可追溯性。传统课堂中，考勤、弹幕、答题等信息往往散落在浏览器本地或不同工具中，课后难以汇总与复核。</p>
+  <div class="note">本原型演示 Week 14–16 的改造成果：<b>右下角悬浮条</b>新增第 6 个入口「档案包」，教师可一键导出整节课的过程化数据；<b>答题统计弹窗</b>展示每个选项的人数与占比、正确率、有效与无效作答拆分，并支持导出表格。</div>
+
+  <h2>8.2.1　课堂互动数据</h2>
+  <p>课堂互动包括名单导入、考勤标记、弹幕交流、随堂练习与答题。下方为教材原有的内容区域，ClassFlow 通过悬浮条叠加在其之上，不改动教材本身。</p>
+  <div class="figure"><b>图 8-1</b>　课堂互动数据流示意（名单 → 考勤 → 弹幕 → 答题 → 归档）</div>
+  <div class="placeholder"></div>
+
+  <h2>8.2.2　答题统计与复核</h2>
+  <p>教师发布题目后，可实时查看作答分布。统计只使用有效作答作为分母，无效答卷单独计数，避免把异常数据算进正确率。点击右下角悬浮条的「互动」→「答题统计」即可打开统计弹窗。</p>
+  <div class="placeholder"></div>
+
+  <p class="foot-note">说明：本页为界面设计原型，所有姓名、学号、课堂号均为虚构；PAT、真实口令不在本页出现。统计与档案包的计算逻辑复用自 <code>classflow-core.js</code>。</p>
+</div>
+
+<!-- 悬浮条 -->
+<div class="dock" id="dock">
+  <div class="tools" id="tools" hidden>
+    <button class="tool" type="button" data-panel="roster"><span class="ico">名</span><span class="lbl">名单</span></button>
+    <button class="tool" type="button" data-panel="live"><span class="ico">互</span><span class="lbl">互动</span></button>
+    <button class="tool" type="button" data-panel="danmaku"><span class="ico">弹</span><span class="lbl">弹幕</span></button>
+    <button class="tool" type="button" data-panel="practice"><span class="ico">练</span><span class="lbl">练习</span></button>
+    <button class="tool" type="button" data-panel="upload"><span class="ico">云</span><span class="lbl">上传</span></button>
+    <button class="tool new" type="button" data-panel="archive"><span class="ico">档</span><span class="lbl">档案包</span></button>
+  </div>
+  <button class="main" type="button" id="dockMain">CF</button>
+</div>
+
+<!-- 通用弹层 -->
+<div class="overlay" id="overlay">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="hd"><h3 id="mTitle">标题</h3><button class="x" type="button" id="mClose">×</button></div>
+    <div class="bd" id="mBody"></div>
+    <div class="ft" id="mFoot"></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="05-实施成果/classflow-core.js"></script>
+<script>
+/* ===========================================================
+   计算逻辑复用 05-实施成果/classflow-core.js（window.ClassFlowCore）
+   仅用于本设计原型的演示；权威实现见 05-实施成果/classflow-core.js
+   =========================================================== */
+var Core = window.ClassFlowCore;
+
+/* ---------------- 虚构演示数据 ---------------- */
+var DEMO = {
+  courseId:"demo-isad", sessionId:"demo-001", salt:"demo-isad-2026-salt",
+  question:{id:7,stem:"在信息系统开发方法中，强调“自顶向下规划、自底向上实施”的是哪一种？",
+    options:["结构化方法","面向对象方法","原型法","敏捷方法"],answer_index:0},
+  students:[
+    {序号:"1",学号:"2026000001",姓名:"虚构学生甲",专业:"信息管理与信息系统",状态:"正常",备注:""},
+    {序号:"2",学号:"2026000002",姓名:"虚构学生乙",专业:"信息管理与信息系统",状态:"正常",备注:""},
+    {序号:"3",学号:"2026000003",姓名:"虚构学生丙",专业:"电子商务",状态:"请假",备注:"病假"},
+    {序号:"4",学号:"2026000004",姓名:"虚构学生丁",专业:"电子商务",状态:"正常",备注:""},
+    {序号:"5",学号:"2026000005",姓名:"虚构学生戊",专业:"计算机科学与技术",状态:"正常",备注:""}
+  ],
+  answers:[
+    {id:1,question_id:7,display_name:"虚构同学1",choice:0,created_at:"10:01:12"},
+    {id:2,question_id:7,display_name:"虚构同学2",choice:0,created_at:"10:01:25"},
+    {id:3,question_id:7,display_name:"虚构同学3",choice:1,created_at:"10:01:40"},
+    {id:4,question_id:7,display_name:"虚构同学4",choice:0,created_at:"10:02:03"},
+    {id:5,question_id:7,display_name:"虚构同学5",choice:2,created_at:"10:02:18"},
+    {id:6,question_id:7,display_name:"虚构同学6",choice:0,created_at:"10:02:31"},
+    {id:7,question_id:7,display_name:"虚构同学7",choice:1,created_at:"10:02:47"},
+    {id:8,question_id:7,display_name:"虚构同学8",choice:3,created_at:"10:03:01"},
+    {id:9,question_id:7,display_name:"虚构同学9",choice:0,created_at:"10:03:15"},
+    {id:10,question_id:7,display_name:"虚构同学10",choice:0,created_at:"10:03:29"},
+    {id:11,question_id:7,display_name:"异常答卷",choice:9,created_at:"10:03:33"}
+  ],
+  danmaku:[
+    {id:1,nickname:"虚构同学1",content:"老师，这道题是单选吗？",visible:true},
+    {id:2,nickname:"虚构同学2",content:"选 A 吧",visible:true},
+    {id:3,nickname:"虚构同学3",content:"收到，谢谢",visible:false}
+  ]
+};
+var CURRENT_ARCHIVE = null;
+var statsEmptyMode = false;
+
+/* ---------------- 界面交互 ---------------- */
+var overlay=document.getElementById("overlay"), mTitle=document.getElementById("mTitle"),
+    mBody=document.getElementById("mBody"), mFoot=document.getElementById("mFoot");
+function toast(msg){var t=document.getElementById("toast");t.textContent=msg;t.classList.add("show");clearTimeout(t._t);t._t=setTimeout(function(){t.classList.remove("show");},2200);}
+function openModal(title,body,foot){mTitle.textContent=title;mBody.innerHTML=body;mFoot.innerHTML=foot||"";overlay.classList.add("open");}
+function closeModal(){overlay.classList.remove("open");}
+document.getElementById("mClose").onclick=closeModal;
+overlay.addEventListener("click",function(e){if(e.target===overlay)closeModal();});
+
+var dockMain=document.getElementById("dockMain"), tools=document.getElementById("tools");
+dockMain.onclick=function(){tools.hidden=!tools.hidden;};
+document.querySelectorAll(".tool").forEach(function(b){
+  b.onclick=function(){renderPanel(b.getAttribute("data-panel"));};
+});
+
+function renderPanel(p){
+  if(p==="roster"){
+    var rows=DEMO.students.map(function(s){return "<tr><td>"+s.序号+"</td><td>"+s.学号+"</td><td>"+s.姓名+"</td><td>"+s.专业+"</td><td><span class='pill "+(s.状态==="正常"?"ok":"warn")+"'>"+s.状态+"</span></td></tr>";}).join("");
+    openModal("名单导入与预览",
+      "<p class='sub'>本页为名单视觉稿；A1 真实校验（重复学号/空行跳过并高亮、非法学号行号提示、专业缺失填“未填写”、成功/跳过汇总）请见 <code>10-课堂演示台.html</code>。下表为虚构名单。</p>"+
+      "<table><thead><tr><th>序号</th><th>学号（虚构）</th><th>姓名（虚构）</th><th>专业</th><th>考勤状态</th></tr></thead><tbody>"+rows+"</tbody></table>"+
+      "<p class='foot-note'>共 "+DEMO.students.length+" 行；示例含 1 条请假状态，用于演示考勤标记。</p>",
+      "<button class='btn ghost' type='button' onclick='closeModal()'>关闭</button><button class='btn primary' type='button' onclick='toast(\"已确认导入（演示）\");closeModal()'>确认导入</button>");
+  }
+  else if(p==="live"){
+    openModal("课堂互动 · 教师端",
+      "<p class='sub'>对应 UC-07 发题 / UC-11 作答 / UC-12 查看统计。下面是本次演示题目，作答由虚构同学提交。</p>"+
+      "<div class='qhead'>"+DEMO.question.stem+"</div>"+
+      "<div class='scope'>"+DEMO.question.options.map(function(o,i){return String.fromCharCode(65+i)+". "+o;}).join("　")+"</div>"+
+      "<p class='foot-note'>正确答案索引："+DEMO.question.answer_index+"（即 A：结构化方法）。答案键仅教师端本地持有，不通过公开接口下发。</p>",
+      "<button class='btn ghost' type='button' onclick='closeModal()'>关闭</button>"+
+      "<button class='btn primary' type='button' onclick='renderStats()'>查看答题统计（A4）</button>");
+  }
+  else if(p==="danmaku"){
+    var rows=DEMO.danmaku.map(function(d){return "<tr><td>"+d.id+"</td><td>"+Core.redactName(d.nickname,DEMO.salt)+"</td><td>"+d.content+"</td><td><span class='pill "+(d.visible?"ok":"warn")+"'>"+(d.visible?"可见":"已隐藏")+"</span></td></tr>";}).join("");
+    openModal("弹幕交流",
+      "<p class='sub'>对应 UC-09 发弹幕 / UC-10 隐藏弹幕。昵称在归档时统一哈希，真实昵称不写入档案包。</p>"+
+      "<table><thead><tr><th>id</th><th>用户哈希</th><th>内容</th><th>状态</th></tr></thead><tbody>"+rows+"</tbody></table>",
+      "<button class='btn ghost' type='button' onclick='closeModal()'>关闭</button>");
+  }
+  else if(p==="practice"){
+    openModal("随堂练习",
+      "<p class='sub'>对应 UC-06 进入互动 / UC-07 发题。练习入口沿用 v1.0 原有功能，本版未改动。</p>"+
+      "<div class='qhead'>练习模式：发布题目 → 学生作答 → 教师查看统计 → 导出档案包</div>"+
+      "<p class='foot-note'>点击底部按钮可进入统计演示。</p>",
+      "<button class='btn ghost' type='button' onclick='closeModal()'>关闭</button><button class='btn primary' type='button' onclick='renderStats()'>查看统计</button>");
+  }
+  else if(p==="upload"){
+    openModal("上传到线上仓库",
+      "<p class='sub'>本页为 v1.0 名单上传的视觉稿（档案包按 07 规范手动 Git 提交，不通过此按钮）。令牌只在本次会话内使用，不写入源码、日志或文档；本原型不接真实仓库。</p>"+
+      "<div class='scope'>上传目标：自建 GitHub 仓库（由教师本人填写）<br>冲突处理：先读同名文件版本号，带版本号更新；冲突时提示，不静默覆盖。</div>"+
+      "<p class='foot-note'>此处刻意不展示任何令牌或口令值，符合“凭据不出现在前端源码/控制台”的安全要求。</p>",
+      "<button class='btn ghost' type='button' onclick='closeModal()'>关闭</button><button class='btn primary' type='button' onclick='toast(\"演示稿：未连接真实仓库\")'>模拟上传</button>");
+  }
+  else if(p==="archive"){
+    renderArchive();
+  }
+}
+
+/* A4 答题统计 */
+function renderStats(){
+  var answers = statsEmptyMode ? [] : DEMO.answers;
+  var st = Core.computeStats(answers, DEMO.question.answer_index, 4);
+  var kpi = "<div class='kpis'>"+
+    "<div class='kpi'><div class='n'>"+st.total+"</div><div class='t'>作答总数</div></div>"+
+    "<div class='kpi'><div class='n' style='color:var(--ok)'>"+st.validCount+"</div><div class='t'>有效作答</div></div>"+
+    "<div class='kpi'><div class='n' style='color:var(--warn)'>"+st.invalidCount+"</div><div class='t'>无效答卷</div></div></div>";
+  var body = kpi + "<div class='qhead'>"+DEMO.question.stem+"</div>";
+  if(st.empty){
+    body += "<div class='empty'><div class='e'>▤</div><div>还没有人作答</div><div style='font-size:12px;margin-top:6px'>统计显示空状态，不报错（对应 TC-08）</div></div>";
+  } else {
+    body += "<div style='font-size:13px;font-weight:700;margin-bottom:8px'>各选项人数与占比</div>";
+    st.labels.forEach(function(label,i){
+      var correct = st.answerIndex===i;
+      body += "<div class='opt "+(correct?"correct":"")+"'>"+
+        "<div class='row'><span class='tag'>"+label+"</span>"+
+        "<span class='bar'><i style='width:"+st.ratios[i]+"%'></i></span>"+
+        "<span class='cnt'>"+st.counts[i]+" 人 · "+st.ratios[i].toFixed(1)+"%</span></div></div>";
+    });
+    body += "<div class='rate'><span class='big'>"+(st.correctRate===null?"N/A":st.correctRate.toFixed(1)+"%")+"</span>"+
+      "<span class='desc'>正确率 · 正确项 "+(st.labels[st.answerIndex]||"—")+" · "+st.correctCount+" 人答对 / "+st.denominator+" 份有效作答"+
+      (st.correctRate===null?"（答案键不可用，不给出误导数值）":"")+"</span></div>";
+    body += "<div class='scope'>怎么算的："+st.scopeNote+"。正确项已用绿色标注，占比按有效作答人数计算，无效答卷不计入分母。</div>";
+  }
+  openModal("答题统计（A4）", body,
+    "<button class='btn ghost' type='button' onclick='statsEmptyMode=!statsEmptyMode;renderStats()'>"+(statsEmptyMode?"切回有作答":"演示空状态")+"</button>"+
+    "<button class='btn ghost' type='button' onclick='closeModal()'>关闭</button>"+
+    "<button class='btn ok' type='button' onclick='downloadCSV()'>导出统计 CSV</button>");
+}
+function downloadCSV(){
+  var answers = statsEmptyMode ? [] : DEMO.answers;
+  var st = Core.computeStats(answers, DEMO.question.answer_index, 4);
+  downloadText("stats-q7.csv", Core.statsToCsv("7", st), "text/csv;charset=utf-8");
+  toast("已导出统计 CSV（虚构数据）");
+}
+function downloadText(filename,text,mime){
+  var blob=new Blob(["\ufeff"+text],{type:mime||"text/plain;charset=utf-8"});
+  var url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download=filename;document.body.appendChild(a);a.click();document.body.removeChild(a);
+  setTimeout(function(){URL.revokeObjectURL(url);},500);
+}
+
+/* A5 档案包 */
+function renderArchive(){
+  var input={courseId:DEMO.courseId,sessionId:DEMO.sessionId,salt:DEMO.salt,
+    roster:DEMO.students,attendance:DEMO.students,danmaku:DEMO.danmaku,
+    questions:[DEMO.question],answers:DEMO.answers,stats:{7:Core.computeStats(DEMO.answers,DEMO.question.answer_index,4)},
+    generatedAt:new Date().toISOString()};
+  var pack=Core.buildArchive(input); CURRENT_ARCHIVE=pack;
+  var check=Core.privacyCheck(pack,["虚构学生甲","虚构学生乙","虚构学生丙"],["2026000001","2026000002","2026000003"]);
+  var paths=Object.keys(pack.files).sort();
+  var cards=paths.map(function(p){
+    var bytes=pack.files[p].length;
+    return "<div class='file'><div class='fn'>"+p.replace(pack.base,"")+"</div><div class='fs'>"+bytes+" 字符</div>"+
+      "<button class='btn ghost sm' type='button' onclick='downloadArchiveFile(\""+p.replace(/"/g,"\\\"")+"\")'>下载</button></div>";
+  }).join("");
+  var body="<p class='sub'>对应 FR-03~FR-06：点击导出后，系统把一节课的六类数据按统一格式打成 9 个文件。下面列出真实生成的文件（内容均为虚构）。</p>"+
+    "<div class='path'>"+pack.base+"</div>"+
+    "<div class='files'>"+cards+"</div>"+
+    "<div class='privacy'>隐私自检："+(check.ok?"<span class='pill ok'>通过 · hits=[]</span>":"<span class='pill err'>"+check.hits.join("、")+"</span>")+
+    "<br>姓名不写入；学号与昵称换成脱敏编号；脱敏用的盐不进仓库。manifest 声明 <code>salt_in_repo=false</code>。</div>";
+  openModal("课堂档案包（A5 · 9 文件）", body,
+    "<button class='btn ghost' type='button' onclick='closeModal()'>关闭</button>"+
+    "<button class='btn primary' type='button' onclick='downloadText(\"manifest.json\",CURRENT_ARCHIVE.files[CURRENT_ARCHIVE.base+\"manifest.json\"],\"application/json\")'>下载清单</button>"+
+    "<button class='btn ok' type='button' onclick='downloadAllArchiveFiles()'>下载全部 9 个</button>");
+}
+function downloadArchiveFile(rel){
+  if(!CURRENT_ARCHIVE) return;
+  var full=CURRENT_ARCHIVE.base+rel;
+  downloadText(rel.split("/").pop(), CURRENT_ARCHIVE.files[full], rel.slice(-4)===".csv"?"text/csv;charset=utf-8":"application/json");
+}
+function downloadAllArchiveFiles(){
+  if(!CURRENT_ARCHIVE) return;
+  var names=Object.keys(CURRENT_ARCHIVE.files).map(function(p){ return p.split("/").pop(); }).sort();
+  names.forEach(function(name,i){
+    setTimeout(function(){
+      downloadText(name, CURRENT_ARCHIVE.files[CURRENT_ARCHIVE.base+name], /\.json$/.test(name)?"application/json":"text/csv;charset=utf-8");
+    }, i*260);
+  });
+  toast("正在下载 9 个文件（如浏览器询问“允许下载多个文件”请点允许）");
+}
+
+/* 设计说明 */
+function renderSpec(){
+  var body="<p class='sub'>本页把 04-详细设计.md 的线框稿做成可看、可点的界面原型，用来支撑现场演示与界面评审。</p>"+
+    "<table><thead><tr><th>设计项</th><th>落点</th><th>对应需求</th></tr></thead><tbody>"+
+    "<tr><td>悬浮条 6 入口（名单/互动/弹幕/练习/上传/档案包）</td><td>右下角悬浮条，档案包标“新”</td><td>UC-01~13</td></tr>"+
+    "<tr><td>A4 答题统计</td><td>互动 → 查看答题统计：人数/占比/正确率/有效无效/口径/空状态/CSV</td><td>FR-07/08</td></tr>"+
+    "<tr><td>A5 档案包</td><td>点“档案包”→ 9 文件清单 + 隐私自检</td><td>FR-03~06</td></tr>"+
+    "<tr><td>凭据安全</td><td>上传面板不展示任何令牌/口令值</td><td>FR-11</td></tr>"+
+    "<tr><td>可靠性</td><td>断网降级、可见补拉（代码已加固，本原型不模拟断网）</td><td>FR-09</td></tr>"+
+    "</tbody></table>"+
+  "<div class='scope' style='margin-top:16px'>说明：界面用浅色主题、虚构数据；计算逻辑复用 05-实施成果/classflow-core.js（window.ClassFlowCore）。本原型不连接真实云端、不写仓库、不含真实个人信息。</div>";
+  openModal("网页设计说明",body,"<button class='btn primary' type='button' onclick='closeModal()'>知道了</button>");
+}
+document.getElementById("specBtn").onclick=renderSpec;
+
+/* 初始打开时给出提示 */
+setTimeout(function(){toast("点击右下角 CF 展开悬浮条，可体验各面板");},700);
+</script>
+</body>
+</html>

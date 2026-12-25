@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<title>ClassFlow · 真实代码演示台（11）· 本地 Mock SDK</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="11-demo.css">
+</head>
+<body class="rh-page">
+
+<div class="rh-header">
+  <header class="rh-topbar">
+    <div class="rh-brand"><span class="rh-logo">CF</span><span>ClassFlow · 真实代码演示台</span></div>
+    <span class="rh-tag">真实 classflow.js / classflow-cloud.js</span>
+    <span class="rh-tag ok">本地 Mock SDK · 零网络</span>
+    <span class="rh-tag warn">全部虚构</span>
+    <span class="rh-spacer"></span>
+    <a class="rh-link" href="10-课堂演示台.html">10 逻辑演示台</a>
+    <a class="rh-link" href="11-真实代码演示说明.md" target="_blank" rel="noopener">演示说明</a>
+    <a class="rh-link" href="09-网页设计原型.html">09 原型</a>
+  </header>
+  <div class="rh-stepbar" role="region" aria-label="演示步骤">
+    <div class="rh-stepbar-inner">
+      <span class="rh-stepbar-label">演示步骤</span>
+      <button type="button" class="rh-btn" id="rhStepA1" title="打开真实名单/导入弹窗，填入示例名单并点击“解析并预览”"><span class="n">1</span>A1 名单校验</button>
+      <button type="button" class="rh-btn primary" id="rhStepPublish" title="点击真实悬浮条“互动”→ 教师端 → 填入示例题 → 点击“发布题目”"><span class="n">2</span>发布示例题</button>
+      <button type="button" class="rh-btn primary" id="rhStepStats" title="发布后点击教师端题目的“答题统计”按钮"><span class="n">3</span>答题统计</button>
+      <button type="button" class="rh-btn" id="rhStepArchive" title="点击真实悬浮条“档案包”，填入课程/课堂/盐"><span class="n">4</span>档案包</button>
+      <button type="button" class="rh-btn ghost" id="rhStepGenerate" title="点击档案包弹窗里的“生成档案包”"><span class="n">5</span>生成档案包</button>
+      <span class="rh-a2">
+        <label title="A2 可选：让假 SDK 的查询返回错误，触发真实 poll 连续 3 次失败降级"><input type="checkbox" id="rhFailToggle"> 断网模拟</label>
+        <span class="rh-sync" id="rhSyncChip">同步正常</span>
+        <button type="button" class="rh-btn green" id="rhReconnect" title="走真实“切换身份 → 进入课堂”流程重新 startLiveSync">重连</button>
+      </span>
+      <button type="button" class="rh-btn ghost" id="rhReset" title="刷新页面：内存表与演示数据重置为初始虚构状态">重置</button>
+    </div>
+  </div>
+</div>
+
+<main class="rh-main">
+
+  <section class="rh-hero">
+    <span class="rh-eyebrow" id="rhAutoBadge" hidden>自动演示模式</span>
+    <h1>真实代码演示台 <span class="rh-accent">A1 · A2 · A4 · A5</span></h1>
+    <p>本页不重写业务逻辑：直接加载修改版 <code>05-实施成果/classflow.js</code> 与 <code>classflow-cloud.js</code>，用 <code>11-mock-sdk.js</code> 提供假的 <code>window.WorkBuddyCloud</code>（三张内存表、无网络）。现场点击的悬浮条、发布题目、答题统计、档案包、名单校验，全部由<b>真实代码</b>计算与渲染。</p>
+    <div class="rh-chain" aria-label="运行链路">
+      <span class="node mock">11-mock-sdk.js · 假 SDK / 内存表</span>
+      <span class="arrow">→</span>
+      <span class="node real">classflow-cloud.js · 真实数据层</span>
+      <span class="arrow">→</span>
+      <span class="node real">classflow.js · 真实业务逻辑（内联 core）</span>
+      <span class="arrow">→</span>
+      <span class="node fake">真实 cf-* UI 渲染结果</span>
+    </div>
+    <p class="rh-hero-note">推荐打开方式：在 <code>isad-final/submission</code> 运行 <code>python -m http.server 8000</code>，访问 <code>http://127.0.0.1:8000/11-真实代码演示台.html</code>；也可直接双击本文件（file://）尝试。详见 <a href="11-真实代码演示说明.md" target="_blank" rel="noopener">11-真实代码演示说明.md</a>。</p>
+    <p class="rh-hero-note" id="rhBootWarn" hidden></p>
+  </section>
+
+  <section class="rh-card" aria-label="运行时状态">
+    <h2>运行时状态 <small>每秒刷新 · 只读观测真实代码与 Mock SDK 的状态</small></h2>
+    <div class="rh-status-grid">
+      <div class="rh-stat-box"><div class="k">演示身份（真实 cloud.getIdentity）</div><div class="v" id="rhStatusIdentity">—</div><div class="s" id="rhStatusIdentitySub">—</div></div>
+      <div class="rh-stat-box"><div class="k">真实脚本</div><div class="v" id="rhStatusScripts">—</div><div class="s" id="rhStatusScriptsSub">—</div></div>
+      <div class="rh-stat-box"><div class="k">内联核心</div><div class="v" id="rhStatusCore">—</div><div class="s" id="rhStatusCoreSub">—</div></div>
+      <div class="rh-stat-box"><div class="k">Mock SDK 内存表</div><div class="v" id="rhStatusMock">—</div><div class="s" id="rhStatusMockSub">—</div></div>
+      <div class="rh-stat-box"><div class="k">题目与答卷</div><div class="v" id="rhStatusQA">—</div><div class="s" id="rhStatusQASub">—</div></div>
+      <div class="rh-stat-box"><div class="k">本机名单（真实 ClassFlow.getRoster）</div><div class="v" id="rhStatusRoster">—</div><div class="s" id="rhStatusRosterSub">—</div></div>
+      <div class="rh-stat-box"><div class="k">离线护栏 / 仓库写入</div><div class="v" id="rhStatusNet">—</div><div class="s" id="rhStatusNetSub">—</div></div>
+      <div class="rh-stat-box"><div class="k">最近一次 Mock SDK 调用</div><div class="v" id="rhStatusOps">—</div><div class="s" id="rhStatusOpsSub">—</div></div>
+    </div>
+    <div class="rh-status-foot">
+      <button type="button" class="rh-btn ghost" id="rhRefreshStatus">刷新状态</button>
+      <span class="rh-muted" style="font-size:11.5px;color:#6b7a90;">状态区只读：不写 localStorage、不调用业务函数；身份/名单由真实代码的 getter 提供，表计数来自 Mock SDK 观测口。</span>
+    </div>
+    <div id="rhActionNote" role="status" aria-live="polite"></div>
+  </section>
+
+  <section class="rh-card" aria-label="演示流程">
+    <h2>演示流程 <small>顶部每个按钮只做“模拟点击 / 填表”，最终计算与渲染由真实 classflow.js 完成</small></h2>
+    <ol class="rh-flow">
+      <li><span class="num">1</span><div><b>A1 名单校验：</b>点“① A1 名单校验” → 真实“名单”→“重新导入”→ 填入示例 → 点“解析并预览”。<span class="rh-expect">共 6 行 / 可导入 4 / 跳过 2 / 重复 1 / 空行 1 / 学号格式 1 / 专业缺失 2</span><span class="rh-tip">预览中重复行红底、格式/专业缺失行黄底，并带行号提示。示例用一行只有分隔符的空记录（<code>,,,,,</code>）触发 <code>empty</code> 分支——真实 <code>parseRosterText</code> 会过滤纯空白行，这是代码既有行为。</span></div></li>
+      <li><span class="num">2</span><div><b>发布示例题：</b>点“② 发布示例题” → 真实悬浮条“互动”→ 教师端 → 自动填入题干/选项/答案 A → 模拟点击真实“发布题目”。<span class="rh-expect">已发布题目出现 #7</span><span class="rh-tip">题干与选项同 <code>tests/demo-fixture.js</code>；<code>classflow.js</code> 在发布成功时把答案键缓存到内存 <code>answerKeys[7]=0</code>。</span></div></li>
+      <li><span class="num">3</span><div><b>答题统计：</b>点“③ 答题统计” → 自动找到真实教师端题目的 <code>[data-stats]</code> 并点击。<span class="rh-expect">11 份作答 / 有效 10 / 无效 1 / A=6 人 60.0% / 正确率 60.0%</span><span class="rh-tip">A 为正确项；B=2（20.0%）、C=1（10.0%）、D=1（10.0%）；可见“正确项”标记与统计口径；可点“导出 CSV”（真实 <code>statsToCsv</code> 下载）。</span></div></li>
+      <li><span class="num">4</span><div><b>档案包：</b>点“④ 档案包” → 真实悬浮条“档案包”→ 自动填入 课程 <code>demo-isad</code>、课堂 <code>demo-001</code>、盐 <code>demo-isad-2026-salt</code>；点“⑤ 生成档案包”（或弹窗里的“生成档案包”）。<span class="rh-expect">9 个文件 / 隐私自检通过</span><span class="rh-tip">真实 <code>exportArchive</code> 拉取 3 条弹幕 + 1 题 + 11 答卷，<code>buildArchive</code> 生成 9 文件，<code>privacyCheck</code> 通过后才展示；只显示卡片，不写盘。</span></div></li>
+    </ol>
+    <details class="rh-details">
+      <summary>查看 A1 示例名单文本（与 run-tests.js 的 a1Rows 同构；表头 + 5 行 + 1 行空记录）</summary>
+      <pre class="rh-pre" id="rhA1Sample">序号,学号,姓名,专业,状态,备注
+1,2026000001,虚构学生甲,信息管理与信息系统,正常,
+2,2026000001,虚构学生乙,信息管理与信息系统,正常,
+3,ABC123,虚构学生丙,,正常,
+4,2026000003,虚构学生丁,电子商务,正常,
+5,2026000005,,,正常,
+,,,,,</pre>
+      <p class="rh-muted">说明：第 2 行重复学号（跳过）；第 3 行 <code>ABC123</code> 格式非法（提示不跳过）且专业缺失；第 5 行专业缺失；最后一行是只有逗号的空记录（跳过并高亮）。纯空行会在 <code>parseRosterText</code> 的 <code>filter(l =&gt; l.trim())</code> 被过滤，故用空记录行演示 <code>empty</code> 分支。</p>
+    </details>
+    <div class="rh-auto-links" aria-label="自动演示链接">
+      <span class="rh-muted" style="font-size:11.5px;align-self:center;">自动演示（等价于依次模拟点击，用于复现截图/验证）：</span>
+      <a class="rh-auto-link" href="?auto=overview">?auto=overview</a>
+      <a class="rh-auto-link" href="?auto=a1fill">?auto=a1fill</a>
+      <a class="rh-auto-link" href="?auto=a1">?auto=a1</a>
+      <a class="rh-auto-link" href="?auto=a1done">?auto=a1done</a>
+      <a class="rh-auto-link" href="?auto=a4">?auto=a4</a>
+      <a class="rh-auto-link" href="?auto=a5dialog">?auto=a5dialog</a>
+      <a class="rh-auto-link" href="?auto=a5">?auto=a5</a>
+      <a class="rh-auto-link" href="?auto=a2">?auto=a2</a>
+      <a class="rh-auto-link" href="?auto=roster">?auto=roster</a>
+      <a class="rh-auto-link ghost" href="11-真实代码演示台.html">重置 / 手动</a>
+    </div>
+  </section>
+
+  <div class="rh-grid">
+    <section class="rh-card" aria-label="A1 预期结果">
+      <h2>A1 · 名单导入健壮性 <small>validateRosterRows</small></h2>
+      <div class="rh-kpis">
+        <div class="rh-kpi"><b>6</b>总行数</div>
+        <div class="rh-kpi ok"><b>4</b>可导入</div>
+        <div class="rh-kpi warn"><b>2</b>跳过</div>
+        <div class="rh-kpi warn"><b>1</b>重复学号</div>
+        <div class="rh-kpi warn"><b>1</b>空记录</div>
+        <div class="rh-kpi"><b>1</b>学号格式</div>
+        <div class="rh-kpi"><b>2</b>专业缺失</div>
+      </div>
+      <p>预览汇总、行号提示与红/黄高亮均由真实 <code>validateRosterRows</code> + <code>refreshPreview</code> 渲染；“确认导入”会真实改写本机名单并下载 <code>选课名单.json</code>（可放最后演示，刷新页面即恢复 5 人演示数据）。</p>
+    </section>
+
+    <section class="rh-card" aria-label="A4 预期结果">
+      <h2>A4 · 答题统计增强 <small>showStats / computeStats / statsToCsv</small></h2>
+      <div class="rh-kpis">
+        <div class="rh-kpi"><b>11</b>作答总数</div>
+        <div class="rh-kpi ok"><b>10</b>有效</div>
+        <div class="rh-kpi warn"><b>1</b>无效</div>
+        <div class="rh-kpi ok"><b>60.0%</b>正确率</div>
+        <div class="rh-kpi"><b>6</b>正确人数</div>
+        <div class="rh-kpi"><b>6,2,1,1</b>选项分布</div>
+      </div>
+      <p>正确项 A（索引 0）。占比 <b>60.0 / 20.0 / 10.0 / 10.0</b>；正确率分母 = 有效作答人数 10，无效答卷 1 份不计入；界面显示“正确项”徽标与口径文本。答案键仅来自教师发布时的内存缓存，不写入档案包。</p>
+    </section>
+
+    <section class="rh-card" aria-label="A5 预期结果">
+      <h2>A5 · 课堂档案包导出 <small>exportArchive / buildArchive / privacyCheck</small></h2>
+      <div class="rh-kpis">
+        <div class="rh-kpi ok"><b>9</b>文件</div>
+        <div class="rh-kpi"><b>5</b>学生</div>
+        <div class="rh-kpi"><b>3</b>弹幕</div>
+        <div class="rh-kpi"><b>1</b>题目</div>
+        <div class="rh-kpi"><b>11</b>答卷</div>
+        <div class="rh-kpi ok"><b>通过</b>隐私自检</div>
+      </div>
+      <p>目录：<code>data/classflow/demo-isad/demo-001/</code>。9 个文件：<code>manifest.json</code>、<code>roster.json/csv</code>、<code>attendance.csv</code>、<code>danmaku.csv</code>、<code>questions.json</code>、<code>answers.csv</code>、<code>stats.json/csv</code>。真实姓名/学号不出现在归档；学号与昵称用课堂盐做脱敏标识；<code>answer_index</code>、<code>explanation</code>、<code>answerIndex</code> 不进入归档。</p>
+    </section>
+
+    <section class="rh-card" aria-label="A2 说明">
+      <h2>A2 · 云端可靠性（可选） <small>poll 连续 3 次失败降级</small></h2>
+      <p>用顶部“断网模拟”开关让假 SDK 的查询返回 <code>{error:{message}}</code>，触发 <code>classflow-cloud.js:poll</code> 的真实失败计数：连续 3 次失败后发出 <code>classflow:degraded</code>、停止空转并弹出提示；同时防定时器叠加（<code>inFlight</code>）、<code>stop</code> 幂等。</p>
+      <p class="rh-muted">恢复路径（真实代码设计）：关闭模拟后点“重连”（模拟点击“切换身份 → 进入课堂”，重新 <code>startLiveSync</code>），或刷新页面；真实场景中窗口重新可见也会按游标补拉。</p>
+      <p class="rh-muted">正常演示时请保持开关关闭；本页默认不开启断网模拟。</p>
+    </section>
+  </div>
+
+  <section class="rh-card" aria-label="真实与 Mock 对照">
+    <h2>真实执行 vs 本地 Mock <small>哪些是真实代码，哪些是本地替身</small></h2>
+    <div class="rh-table-scroll" style="overflow-x:auto;border:1px solid var(--rh-line);border-radius:10px;">
+      <table class="cf-table" style="width:100%;">
+        <thead><tr><th style="width:180px;">组件</th><th style="width:96px;">性质</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td><code>05-实施成果/classflow.js</code></td><td><b style="color:#15803d;">真实 · 未改动</b></td><td>悬浮条、教师端、发布题目、A4 <code>showStats</code>、A5 <code>exportArchive</code>、A1 解析/校验/预览、内联 <code>ClassFlowCore</code> 全部真实执行。</td></tr>
+          <tr><td><code>05-实施成果/classflow-cloud.js</code></td><td><b style="color:#15803d;">真实 · 未改动</b></td><td>身份读写、<code>publishQuestion</code>、<code>fetchQuestions</code>、<code>fetchAnswers</code>、<code>fetchDanmaku</code>、<code>poll</code> 降级、<code>unwrap</code> 均走真实逻辑。</td></tr>
+          <tr><td><code>11-mock-sdk.js</code></td><td><b style="color:#b45309;">本地替身</b></td><td>假 <code>window.WorkBuddyCloud.createWorkBuddyCloud()</code>：内存表 <code>cf_danmaku / cf_questions / cf_answers</code>，支持 <code>insert/select/eq/gt/order/limit/update</code>；题目首 id=7；失败返回 <code>{error}</code>；另含 fetch 离线护栏。</td></tr>
+          <tr><td><code>localStorage</code> 预置</td><td><b style="color:#b45309;">演示前置</b></td><td>页面加载前写入 <code>isad_classflow_live_identity_v1</code>（教师/演示教师/课堂 DEMO）、<code>isad_classflow_roster_v1</code>（5 名虚构学生）、<code>isad_classflow_archive_meta_v1</code>（demo-isad/demo-001/盐），供真实代码读取。</td></tr>
+          <tr><td>GitHub 上传 / 真实云端</td><td><b style="color:#b91c1c;">未使用 · 已拦截</b></td><td>不点“上传并提交”即不会访问 GitHub；“上传”功能未 mock，且 fetch 护栏会拒绝任何非本机请求。档案包不通过该按钮上传。</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="rh-card rh-boundary" aria-label="边界声明">
+    <h2>边界声明 <small>请连同演示一起说明</small></h2>
+    <ul>
+      <li><b>本地 mock SDK、无网络：</b>云端由 <code>11-mock-sdk.js</code> 的假 <code>WorkBuddyCloud</code> 与三张内存表完全替代；<code>classflow-cloud.js</code> 里的 <code>endpoint</code> / <code>oauthRelayBaseUrl</code> / <code>publishableKey</code> 只作为配置被传入，不会发出请求。页面另加 fetch 离线护栏，拦截一切非本机（非 <code>127.0.0.1/localhost</code>、非 <code>file:</code>）的请求。</li>
+      <li><b>不写生产云端、不写仓库、不写盘：</b>演示不执行任何云端写入、不提交 GitHub、不向目录写文件；A5 只在弹窗内展示 9 个文件的卡片与内容入口，只有点击“下载”才会触发浏览器把文件保存到本机下载目录。“上传”按钮不在演示路径内；即使误点并填入令牌，请求也会被护栏拦截（<span class="rh-boundary-strong">请勿输入真实 PAT</span>）。</li>
+      <li><b>真实代码被运行：</b><code>05-实施成果/classflow.js</code> 与 <code>classflow-cloud.js</code> 原样加载、未做任何修改；<code>05-实施成果/classflow-core.js</code> <b>未加载</b>，以验证 <code>classflow.js</code> 内联核心（A1/A4/A5 的纯逻辑）在浏览器中可直接工作。原 05 代码假设站点已有 <code>style.css</code> 的 ClassFlow 样式，本页用 <code>11-demo.css</code> 补齐 <code>cf-*</code> 样式（不依赖外部字体/CDN）。</li>
+      <li><b>全部虚构、无真实 PII / PAT / 真实教师口令：</b>5 名学生、3 条弹幕、题目与 11 条答卷均来自 <code>05-实施成果/tests/demo-fixture.js</code>（学号 <code>2026000001</code>–<code>2026000005</code>、姓名“虚构学生甲”等；答卷昵称“虚构同学1”等）。<code>classflow-cloud.js</code> 中的教师口令是源码公开的本地角色切换演示口令（<code>04</code> 已说明不作为安全鉴权）；本页不展示、不写死口令，仅在“重连”时从真实 <code>ClassFlowCloud.config.teacherCode</code> 读取后填入真实表单。</li>
+      <li><b>本页会重置本机演示状态：</b>每次加载都会把上述三个 <code>isad_classflow_*</code> localStorage 键写为虚构演示值，内存表也重新播种。若同一浏览器/端口还打开真实站点，请注意 localStorage 共用；本页只用于演示与验收，不作为生产入口。</li>
+      <li><b>已知边界：</b>① <code>parseRosterText</code> 会先过滤纯空白行，故 A1 示例用只有逗号的空记录行触发 <code>empty</code> 分支；② <code>classflow.js</code> 的“练习”入口指向 <code>../html教材/</code>，在 <code>submission</code> 目录下无对应页面，本演示不点；③ 未加载 Excel 解析库，A1 用文本粘贴路径；④ 本页证明的是“真实代码 + 本地 mock 云端”的 A1/A2/A4/A5 行为，真实云端联调、生产凭据与安全鉴权不在范围内。</li>
+    </ul>
+  </section>
+
+  <footer class="rh-footer">
+    <div>ClassFlow · 真实代码演示台（11） · 配合 <a href="10-课堂演示台.html">10-课堂演示台</a>（纯逻辑演示）与 <a href="05-实施成果/README.md">05-实施成果</a> 使用 · 全部数据虚构。</div>
+    <div>真实代码未改动；A2/A4/A5 的验收证据见 <a href="11-真实代码演示说明.md" target="_blank" rel="noopener">11-真实代码演示说明.md</a> 与 <a href="演示截图-真实代码/">演示截图-真实代码/</a>。</div>
+  </footer>
+
+</main>
+
+<!-- ===========================================================
+     脚本加载顺序（重要）：
+     1) 11-mock-sdk.js            假 WorkBuddyCloud + 内存表（先于真实云脚本）
+     2) 内联 bootstrap            写 localStorage（先于真实云/业务脚本读取）
+     3) 05-实施成果/classflow-cloud.js  真实数据层（未改动）
+     4) 05-实施成果/classflow.js        真实业务逻辑（未改动；内联 core）
+     不加载 05-实施成果/classflow-core.js（验证内联核心）。
+     =========================================================== -->
+<script src="11-mock-sdk.js"></script>
+<script>
+/* 演示前置：写入本机身份 / 名单 / 档案元信息，供真实的 classflow-cloud.js 与
+   classflow.js 在加载时读取。只写 localStorage，不触碰云端、不写仓库。
+   数据全部虚构，与 05-实施成果/tests/demo-fixture.js 同源。 */
+(function(){
+  "use strict";
+  try {
+    localStorage.setItem("isad_classflow_live_identity_v1", JSON.stringify({
+      role: "teacher", room: "DEMO", nickname: "演示教师"
+    }));
+    localStorage.setItem("isad_classflow_roster_v1", JSON.stringify({
+      课程: "信息系统分析与设计",
+      更新时间: "2026-12-18 10:05:00",
+      学生: [
+        { 序号:1, 学号:"2026000001", 姓名:"虚构学生甲", 专业:"信息管理与信息系统", 状态:"正常", 备注:"" },
+        { 序号:2, 学号:"2026000002", 姓名:"虚构学生乙", 专业:"信息管理与信息系统", 状态:"正常", 备注:"" },
+        { 序号:3, 学号:"2026000003", 姓名:"虚构学生丙", 专业:"电子商务", 状态:"请假", 备注:"病假" },
+        { 序号:4, 学号:"2026000004", 姓名:"虚构学生丁", 专业:"电子商务", 状态:"正常", 备注:"" },
+        { 序号:5, 学号:"2026000005", 姓名:"虚构学生戊", 专业:"计算机科学与技术", 状态:"正常", 备注:"" }
+      ]
+    }));
+    localStorage.setItem("isad_classflow_archive_meta_v1", JSON.stringify({
+      courseId: "demo-isad", sessionId: "demo-001", salt: "demo-isad-2026-salt"
+    }));
+    localStorage.removeItem("isad_classflow_prompted_v1");
+    window.__demoBoot = { ok: true };
+  } catch(e){
+    window.__demoBoot = { ok: false, error: String((e && e.message) || e) };
+  }
+  /* A2 自动演示：在真实 poll 启动前就打开断网模拟，使首轮请求即失败（约 4 秒降级）。 */
+  var m = location.search.match(/[?&]auto=([a-z0-9-]+)/i);
+  if(m && m[1].toLowerCase() === "a2" && window.__demoMock){
+    try { window.__demoMock.setFail(true); } catch(e){}
+  }
+})();
+</script>
+<script src="05-实施成果/classflow-cloud.js"></script>
+<script src="05-实施成果/classflow.js"></script>
+<script>
+/* ===========================================================
+   11 演示辅助（页面自身逻辑）
+   约束：只做“模拟点击 / 填表 / 只读观测”，不调用任何被替代的业务实现，
+        不写 mock 表、不直接改 UI 结果；A1/A4/A5/A2 的计算与渲染全部由
+        真实 classflow.js / classflow-cloud.js 完成。
+   =========================================================== */
+(function(){
+  "use strict";
+
+  var A1_TEXT = [
+    "序号,学号,姓名,专业,状态,备注",
+    "1,2026000001,虚构学生甲,信息管理与信息系统,正常,",
+    "2,2026000001,虚构学生乙,信息管理与信息系统,正常,",
+    "3,ABC123,虚构学生丙,,正常,",
+    "4,2026000003,虚构学生丁,电子商务,正常,",
+    "5,2026000005,,,正常,",
+    ",,,,,"
+  ].join("\n");
+
+  var EXAMPLE = {
+    stem: "在信息系统开发方法中，强调“自顶向下规划、自底向上实施”的是哪一种？",
+    options: ["结构化方法", "面向对象方法", "原型法", "敏捷方法"],
+    answerIndex: "0"
+  };
+  var ARCHIVE = { courseId: "demo-isad", sessionId: "demo-001", salt: "demo-isad-2026-salt" };
+
+  var autoMatch = location.search.match(/[?&]auto=([a-z0-9-]+)/i);
+  var AUTO = autoMatch ? autoMatch[1].toLowerCase() : "";
+
+  var autoState = {
+    mode: AUTO,
+    done: false,
+    error: null,
+    degraded: false,
+    degradedAt: 0,
+    failMode: false,
+    busy: false
+  };
+  window.__demoAuto = autoState;
+
+  /* ---------------- 基础工具 ---------------- */
+  function byId(id){ return document.getElementById(id); }
+  function $(sel, root){ return (root || document).querySelector(sel); }
+  function $$(sel, root){ return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+  function sleep(ms){ return new Promise(function(resolve){ setTimeout(resolve, ms); }); }
+  function clean(s){ return String(s == null ? "" : s).replace(/\s+/g, " ").trim(); }
+
+  async function waitFor(fn, timeout, label){
+    var end = Date.now() + (timeout || 5000);
+    var last = null;
+    while(Date.now() < end){
+      try { last = fn(); } catch(e){ last = null; }
+      if(last) return last;
+      await sleep(45);
+    }
+    throw new Error("等待超时：" + (label || "条件未满足"));
+  }
+
+  function setValue(el, val){
+    if(!el) return;
+    el.value = val;
+    try { el.dispatchEvent(new Event("input", { bubbles: true })); } catch(e){}
+    try { el.dispatchEvent(new Event("change", { bubbles: true })); } catch(e){}
+  }
+
+  function note(msg, kind){
+    var el = byId("rhActionNote");
+    if(!el) return;
+    el.textContent = msg || "";
+    el.className = kind || "";
+    refreshStatus();
+  }
+
+  function handleErr(err){
+    var msg = (err && err.message) ? err.message : String(err);
+    note("操作未完成：" + msg, "err");
+    try { console.error("[Demo11]", err); } catch(e){}
+  }
+
+  /* ---------------- 弹窗 / 悬浮条（只做真实点击） ---------------- */
+  function modalOpen(){
+    var m = byId("cfModal");
+    return !!(m && !m.hidden);
+  }
+  function modalTitle(){
+    var t = byId("cfModalTitle");
+    return t ? clean(t.textContent) : "";
+  }
+  function closeAnyModal(){
+    var m = byId("cfModal");
+    if(m && !m.hidden){
+      var x = m.querySelector(".cf-modal-close");
+      if(x) x.click();
+    }
+  }
+  function ensureDockOpen(){
+    var tools = byId("cfTools");
+    if(tools && tools.hidden){
+      var t = byId("cfToggle");
+      if(t) t.click();
+    }
+  }
+  function clickDock(action){
+    ensureDockOpen();
+    var btn = document.querySelector('#cfDock [data-cf="' + action + '"]');
+    if(!btn) throw new Error("未找到悬浮条按钮 data-cf=" + action);
+    btn.click();
+  }
+  async function waitModal(titlePart, timeout){
+    return waitFor(function(){
+      if(!modalOpen()) return null;
+      var t = modalTitle();
+      if(titlePart && t.indexOf(titlePart) === -1) return null;
+      return byId("cfModal");
+    }, timeout || 6000, "弹窗“" + (titlePart || "任意") + "”");
+  }
+
+  /* ---------------- 只读查询：真实 cloud.fetchQuestions ---------------- */
+  async function publishedRows(){
+    try {
+      if(!window.ClassFlowCloud || typeof window.ClassFlowCloud.fetchQuestions !== "function") return [];
+      var rows = await window.ClassFlowCloud.fetchQuestions(0);
+      return Array.isArray(rows) ? rows : [];
+    } catch(e){ return []; }
+  }
+  async function targetQid(){
+    var rows = await publishedRows();
+    if(!rows.length) return null;
+    var ids = rows.map(function(r){ return String(r.id); });
+    if(ids.indexOf("7") > -1) return "7";
+    return ids[ids.length - 1];
+  }
+  function teacherOpen(){
+    return modalOpen() && modalTitle().indexOf("课堂互动 · 教师端") > -1;
+  }
+
+  /* ---------------- A1：名单导入 / 预览 ---------------- */
+  async function openA1Input(){
+    closeAnyModal();
+    await sleep(80);
+    clickDock("roster");
+    await waitFor(function(){
+      return modalOpen() && (modalTitle().indexOf("全班名单") > -1 || modalTitle().indexOf("导入选课名单") > -1);
+    }, 5000, "名单或导入弹窗");
+    if(modalTitle().indexOf("全班名单") > -1){
+      var re = document.querySelector('#cfModal [data-cf-modal="import"]');
+      if(!re) throw new Error("未找到“重新导入”按钮");
+      re.click();
+      await waitFor(function(){ return modalOpen() && modalTitle() === "导入选课名单"; }, 5000, "导入弹窗");
+    }
+    await waitFor(function(){ return !!byId("cfInput"); }, 3000, "名单输入框");
+    setValue(byId("cfInput"), A1_TEXT);
+    await sleep(80);
+    return byId("cfInput");
+  }
+
+  async function runA1(opts){
+    opts = opts || {};
+    await openA1Input();
+    if(opts.fillOnly){
+      note("A1 示例名单已填入真实导入框（含重复学号、ABC123、空专业、空记录）。请点击“解析并预览”。", "info");
+      return null;
+    }
+    var parseBtn = byId("cfParse");
+    if(!parseBtn) throw new Error("未找到“解析并预览”按钮");
+    parseBtn.click();
+    await waitFor(function(){
+      var box = byId("cfPreview");
+      var sum = byId("cfPreviewSummary");
+      return box && !box.hidden && sum && /可导入/.test(sum.textContent);
+    }, 5000, "A1 校验预览");
+    await sleep(500);
+    var preview = byId("cfPreview");
+    try { preview.scrollIntoView({ behavior: "auto", block: "start" }); } catch(e){}
+    await sleep(280);
+    var summary = clean(byId("cfPreviewSummary").textContent);
+    var flags = $$("#cfPreviewBody .cf-flag").map(function(f){ return clean(f.textContent); });
+    note("A1 预览完成（真实 validateRosterRows）：" + summary.slice(0, 190) + "；高亮徽标：" + flags.join("/"), "ok");
+    if(opts.confirm){
+      var confirmBtn = byId("cfConfirm");
+      if(!confirmBtn) throw new Error("未找到“确认导入”按钮");
+      confirmBtn.click();
+      await waitFor(function(){ return modalOpen() && modalTitle() === "导入完成"; }, 6000, "导入完成汇总");
+      await sleep(420);
+      var okText = clean(($("#cfModal .cf-ok") || {}).textContent || "");
+      note("A1 导入完成（真实 confirmImport）：" + okText.slice(0, 160), "ok");
+    }
+    return summary;
+  }
+
+  /* ---------------- 名单页 ---------------- */
+  async function showRoster(){
+    closeAnyModal();
+    await sleep(80);
+    clickDock("roster");
+    await waitFor(function(){
+      return modalOpen() && modalTitle().indexOf("全班名单") > -1 && !!byId("cfRosterRows");
+    }, 5000, "全班名单弹窗");
+    await sleep(350);
+    note("已打开真实「全班名单 · 考勤标记」：5 名虚构学生，其中“虚构学生丙”为请假。", "info");
+  }
+
+  /* ---------------- 教师端 / 发布题目 ---------------- */
+  async function openTeacher(){
+    closeAnyModal();
+    await sleep(80);
+    clickDock("live");
+    await waitModal("课堂互动 · 教师端");
+    await waitFor(function(){ return !!byId("cfQStem"); }, 3000, "教师端表单");
+  }
+  function fillExampleQuestion(){
+    var stem = byId("cfQStem"), opts = byId("cfQOpts"), ans = byId("cfQAnswer");
+    if(!stem || !opts || !ans) throw new Error("教师端表单未就绪");
+    setValue(stem, EXAMPLE.stem);
+    setValue(opts, EXAMPLE.options.join("\n"));
+    setValue(ans, EXAMPLE.answerIndex);
+  }
+  async function publishExample(){
+    if(!teacherOpen()) await openTeacher();
+    var rows = await publishedRows();
+    if(rows.some(function(r){ return String(r.id) === "7"; })){
+      fillExampleQuestion();
+      note("题目 #7 已发布（真实“发布题目”已执行过）。可直接点“③ 答题统计”；如需再发一题请手动点“发布题目”。", "info");
+      await sleep(180);
+      return "7";
+    }
+    fillExampleQuestion();
+    await sleep(80);
+    var pub = document.querySelector('#cfModal [data-cf-modal="livePublish"]');
+    if(!pub) throw new Error("未找到“发布题目”按钮");
+    pub.click();
+    await waitFor(function(){ return !!document.querySelector('#cfLiveQuestionList [data-stats="7"]'); }, 7000, "已发布题目 #7");
+    await sleep(420);
+    var qText = clean(($("#cfLiveQuestionList .cf-q-row") || {}).textContent || "");
+    note("已通过真实“发布题目”按钮发布 #7（答案键由 classflow.js 缓存到内存）；教师端列表：" + qText.slice(0, 140), "ok");
+    return "7";
+  }
+
+  /* ---------------- A4：答题统计 ---------------- */
+  async function openStats(){
+    var qid = await targetQid();
+    if(!qid){
+      await publishExample();
+      qid = await targetQid();
+    }
+    if(!qid) throw new Error("尚未发布题目");
+    if(modalOpen() && modalTitle() === "答题统计"){
+      await sleep(150);
+      return qid;
+    }
+    if(!teacherOpen()){
+      closeAnyModal();
+      await sleep(80);
+      clickDock("live");
+      await waitModal("课堂互动 · 教师端");
+      await waitFor(function(){ return !!document.querySelector('#cfLiveQuestionList [data-stats="' + qid + '"]'); }, 6000, "教师端已发布题目列表");
+    }
+    var lastErr = null;
+    for(var attempt = 0; attempt < 6; attempt++){
+      var btn = document.querySelector('#cfLiveQuestionList [data-stats="' + qid + '"]');
+      if(btn) btn.click();
+      try {
+        await waitFor(function(){
+          if(!modalOpen() || modalTitle() !== "答题统计") return null;
+          var body = document.querySelector("#cfModal .cf-modal-body");
+          return (body && /正确率/.test(body.textContent)) ? body : null;
+        }, 1100, "答题统计结果");
+        await sleep(420);
+        var bodyText = clean(($("#cfModal .cf-modal-body") || {}).textContent || "");
+        note("答题统计（真实 showStats / computeStats）：" + bodyText.slice(0, 240), "ok");
+        return qid;
+      } catch(e){
+        lastErr = e;
+        await sleep(170);
+      }
+    }
+    throw lastErr || new Error("未能打开答题统计");
+  }
+
+  /* ---------------- A5：档案包 ---------------- */
+  function fillArchiveFields(){
+    var c = byId("cfArchiveCourse"), s = byId("cfArchiveSession"), salt = byId("cfArchiveSalt");
+    if(c) setValue(c, ARCHIVE.courseId);
+    if(s) setValue(s, ARCHIVE.sessionId);
+    if(salt) setValue(salt, ARCHIVE.salt);
+  }
+  async function openArchiveDialogFlow(){
+    var qid = await targetQid();
+    if(!qid){ await publishExample(); }
+    closeAnyModal();
+    await sleep(90);
+    clickDock("archive");
+    await waitModal("导出课堂档案包");
+    await waitFor(function(){ return !!byId("cfArchiveCourse"); }, 3000, "档案包表单");
+    fillArchiveFields();
+    await sleep(180);
+    note("档案包弹窗已打开并填入：demo-isad / demo-001 / demo-isad-2026-salt。请点击弹窗中的“生成档案包”（或顶部 ⑤）。", "info");
+  }
+  async function clickGenerateArchive(){
+    if(!modalOpen() || modalTitle().indexOf("导出课堂档案包") === -1){
+      throw new Error("档案包弹窗未打开，请先点“④ 档案包”");
+    }
+    fillArchiveFields();
+    await sleep(80);
+    var runBtn = document.querySelector('#cfModal [data-cf-modal="archiveRun"]');
+    if(!runBtn) throw new Error("未找到“生成档案包”按钮");
+    runBtn.click();
+    await waitFor(function(){
+      return modalOpen() && modalTitle() === "档案包已生成" && document.querySelectorAll("#cfModal .cf-archive-file").length === 9;
+    }, 12000, "档案包 9 文件结果");
+    await sleep(500);
+    var cards = $$("#cfModal .cf-archive-file code").map(function(c){ return clean(c.textContent); });
+    var bodyText = clean(($("#cfModal .cf-modal-body") || {}).textContent || "");
+    var pass = /隐私自检：通过/.test(bodyText);
+    note("档案包已生成（真实 exportArchive）：" + cards.length + " 个文件；隐私自检" + (pass ? "通过" : "未通过") + "；文件：" + cards.join("、"), pass ? "ok" : "warn");
+    return cards;
+  }
+
+  /* ---------------- A2：断网模拟 / 重连 ---------------- */
+  function updateSyncChip(){
+    var chip = byId("rhSyncChip");
+    if(!chip) return;
+    chip.classList.remove("bad", "off");
+    if(autoState.degraded){
+      chip.textContent = "已降级 · 待重连";
+      chip.classList.add("bad");
+    } else if(autoState.failMode){
+      chip.textContent = "断网模拟中…";
+      chip.classList.add("off");
+    } else {
+      chip.textContent = "同步正常";
+    }
+  }
+  function setFail(on){
+    var cb = byId("rhFailToggle");
+    if(cb) cb.checked = !!on;
+    try { window.__demoMock.setFail(!!on); } catch(e){}
+    autoState.failMode = !!on;
+    updateSyncChip();
+    if(on){
+      note("断网模拟已开启：假 SDK 的查询会返回 {error}；真实 poll 连续 3 次失败后会触发 classflow:degraded 并停止轮询（约 4–6 秒，取决于下次轮询时机）。", "warn");
+    } else {
+      var was = autoState.degraded;
+      note(was
+        ? "已关闭断网模拟，但真实 poll 已因降级停止。请点“重连”（走真实“切换身份 → 进入课堂”流程）或刷新页面恢复同步。"
+        : "已关闭断网模拟，同步正常。", was ? "warn" : "info");
+      updateSyncChip();
+    }
+  }
+  window.addEventListener("classflow:degraded", function(e){
+    var on = !!(e && e.detail && e.detail.on);
+    if(on){
+      autoState.degraded = true;
+      autoState.degradedAt = Date.now();
+      updateSyncChip();
+      note("A2：真实 classflow:degraded 事件已触发——poll 连续 3 次失败后停止空转并弹出降级提示。关闭断网模拟后点“重连”或刷新页面恢复。", "warn");
+    } else {
+      updateSyncChip();
+    }
+  });
+
+  async function reconnect(){
+    if(window.__demoMock && window.__demoMock.isFail()){
+      note("请先关闭“断网模拟”，再点“重连”。", "warn");
+      return;
+    }
+    closeAnyModal();
+    await sleep(90);
+    clickDock("live");
+    await waitModal("课堂互动 · 教师端");
+    var sw = document.querySelector('#cfModal [data-cf-modal="liveSwitch"]');
+    if(!sw) throw new Error("未找到“切换身份”按钮");
+    sw.click();
+    await waitModal("进入课堂互动");
+    await waitFor(function(){ return !!byId("cfLiveRole"); }, 3000, "身份表单");
+    var role = byId("cfLiveRole"), room = byId("cfLiveRoom"), name = byId("cfLiveName");
+    var code = (window.ClassFlowCloud && window.ClassFlowCloud.config && window.ClassFlowCloud.config.teacherCode) || "";
+    setValue(role, "teacher");
+    setValue(room, "DEMO");
+    setValue(name, "演示教师");
+    var gate = byId("cfTeacherGate");
+    if(gate) gate.hidden = false;
+    setValue(byId("cfTeacherCode"), code);
+    await sleep(90);
+    var enter = document.querySelector('#cfModal [data-cf-modal="liveEnter"]');
+    if(!enter) throw new Error("未找到“进入课堂”按钮");
+    enter.click();
+    await waitModal("课堂互动 · 教师端");
+    await sleep(2500);   /* 等新的真实 poll 至少成功跑过一轮 */
+    autoState.degraded = false;
+    autoState.failMode = false;
+    updateSyncChip();
+    note("已通过真实“切换身份 → 进入课堂”流程重新 startLiveSync；轮询已恢复，同步正常。", "ok");
+  }
+
+  /* ---------------- 状态区（只读） ---------------- */
+  function setV(id, text, cls){
+    var el = byId(id);
+    if(!el) return;
+    el.textContent = text;
+    el.className = "v" + (cls ? " " + cls : "");
+  }
+  function refreshStatus(){
+    var id = (window.ClassFlowCloud && window.ClassFlowCloud.getIdentity) ? window.ClassFlowCloud.getIdentity() : null;
+    setV("rhStatusIdentity", id ? ((id.role === "teacher" ? "教师" : "学生") + " · " + id.nickname + " · 课堂 " + id.room) : "未进入课堂", id ? "ok" : "warn");
+    var ids = byId("rhStatusIdentitySub");
+    if(ids) ids.textContent = "来自 isad_classflow_live_identity_v1（真实 cloud.getIdentity()）";
+
+    var hasCf = !!(window.ClassFlow && window.ClassFlow.parseText);
+    var hasCloud = !!(window.ClassFlowCloud && window.ClassFlowCloud.publishQuestion);
+    var sc = (hasCf ? "classflow.js ✓" : "classflow.js ✗") + " · " + (hasCloud ? "classflow-cloud.js ✓" : "classflow-cloud.js ✗");
+    setV("rhStatusScripts", sc, (hasCf && hasCloud) ? "ok" : "err");
+    var ss = byId("rhStatusScriptsSub");
+    if(ss) ss.textContent = "真实脚本未改动；window.ClassFlow / ClassFlowCloud 已就绪";
+
+    var extCore = $$("script[src]").some(function(s){ return /classflow-core\.js/.test(s.getAttribute("src") || ""); });
+    var coreOk = !!window.ClassFlowCore;
+    setV("rhStatusCore", (coreOk ? "内联 ClassFlowCore ✓" : "ClassFlowCore ✗") + " · 外部 classflow-core.js " + (extCore ? "已加载" : "未加载"), (coreOk && !extCore) ? "ok" : "warn");
+    var cs = byId("rhStatusCoreSub");
+    if(cs) cs.textContent = "A1 validateRosterRows / A4 computeStats / A5 buildArchive 均来自内联核心";
+
+    var mock = window.__demoMock;
+    var tables = mock ? mock.tables() : null;
+    if(tables){
+      var qn = tables.cf_questions.length, an = tables.cf_answers.length, dn = tables.cf_danmaku.length;
+      setV("rhStatusMock", "弹幕 " + dn + " · 题目 " + qn + " · 答卷 " + an, "ok");
+      var valid = 0, invalid = 0;
+      tables.cf_answers.forEach(function(a){
+        var c = Number(a.choice || 0);
+        if(isFinite(c) && Math.floor(c) === c && c >= 0 && c < 4) valid++; else invalid++;
+      });
+      setV("rhStatusQA", "题目 " + qn + " · 答卷 " + an + "（有效 " + valid + " / 无效 " + invalid + "）", qn ? "ok" : "");
+      var msub = byId("rhStatusMockSub");
+      if(msub) msub.textContent = "假 SDK 三张内存表（无网络）；createWorkBuddyCloud 已调用 " + (mock.clients ? mock.clients().length : 0) + " 次";
+      var qsub = byId("rhStatusQASub");
+      if(qsub) qsub.textContent = qn ? "发布示例题（答案 A）后，统计应为 A=6/10=60.0%；当前答案键与统计见“答题统计”" : "尚未发布题目；点“② 发布示例题”后，真实教师端会缓存答案键（A=0）";
+      var op = byId("rhStatusOps");
+      var ops = mock.ops();
+      if(ops.length){
+        var last = ops[ops.length - 1];
+        setV("rhStatusOps", last.table + " " + last.op + (last.failed ? "（失败）" : " → " + last.rows + " 行"), last.failed ? "warn" : "ok");
+        var osub = byId("rhStatusOpsSub");
+        if(osub) osub.textContent = "最近一次 Mock SDK 调用；累计 " + ops.length + " 次（由真实 classflow-cloud.js 发起）";
+      } else {
+        setV("rhStatusOps", "暂无调用");
+        var osub2 = byId("rhStatusOpsSub");
+        if(osub2) osub2.textContent = "等待真实 poll 发起首次请求…";
+      }
+    } else {
+      setV("rhStatusMock", "Mock SDK 未加载", "err");
+    }
+
+    var roster = (window.ClassFlow && window.ClassFlow.getRoster) ? window.ClassFlow.getRoster() : null;
+    var students = (roster && roster.学生) ? roster.学生 : [];
+    if(students.length){
+      var leave = students.filter(function(s){ return s.状态 === "请假"; }).length;
+      var normal = students.filter(function(s){ return s.状态 === "正常"; }).length;
+      setV("rhStatusRoster", students.length + " 人 · 正常 " + normal + " · 请假 " + leave, "ok");
+      var rs = byId("rhStatusRosterSub");
+      if(rs) rs.textContent = "来自 isad_classflow_roster_v1（真实 ClassFlow.getRoster()）；导入确认后会真实改写";
+    } else {
+      setV("rhStatusRoster", "暂无名单", "warn");
+      var rs2 = byId("rhStatusRosterSub");
+      if(rs2) rs2.textContent = "等待真实代码从 localStorage 载入…";
+    }
+
+    var net = window.__demoNet || { blocked: [], allowed: [] };
+    setV("rhStatusNet", "外部拦截 " + net.blocked.length + " 次 · 本机 fetch " + net.allowed.length + " 次", net.blocked.length ? "warn" : "ok");
+    var ns = byId("rhStatusNetSub");
+    if(ns) ns.textContent = "fetch 离线护栏已启用；GitHub 上传 / 真实云端请求会被拒绝；正常演示不触发任何外部请求";
+
+    updateSyncChip();
+  }
+
+  function bindButtons(){
+    byId("rhStepA1").addEventListener("click", function(){ runA1().catch(handleErr); });
+    byId("rhStepPublish").addEventListener("click", function(){ publishExample().catch(handleErr); });
+    byId("rhStepStats").addEventListener("click", function(){ openStats().catch(handleErr); });
+    byId("rhStepArchive").addEventListener("click", function(){ openArchiveDialogFlow().catch(handleErr); });
+    byId("rhStepGenerate").addEventListener("click", function(){ clickGenerateArchive().catch(handleErr); });
+    byId("rhReconnect").addEventListener("click", function(){ reconnect().catch(handleErr); });
+    byId("rhRefreshStatus").addEventListener("click", function(){ refreshStatus(); note("状态已刷新（只读观测）。", "info"); });
+    byId("rhFailToggle").addEventListener("change", function(e){ setFail(e.target.checked); });
+    byId("rhReset").addEventListener("click", function(){
+      window.location.href = window.location.href.split("#")[0].split("?")[0];
+    });
+    window.addEventListener("load", function(){
+      refreshStatus();
+      if(window.__demoBoot && window.__demoBoot.ok === false){
+        var w = byId("rhBootWarn");
+        if(w){ w.hidden = false; w.textContent = "本机 localStorage 不可用（" + window.__demoBoot.error + "）：真实 classflow.js 将读不到演示身份/名单。请改用本地静态服务器（python -m http.server 8000）后访问 http://127.0.0.1:8000/11-真实代码演示台.html。"; }
+      }
+    });
+  }
+
+  /* ---------------- 自动演示（用于复现截图 / 验证，仍只模拟点击与填表） ---------------- */
+  async function runAuto(mode){
+    try {
+      await waitFor(function(){ return !!(byId("cfDock") && window.ClassFlow && window.ClassFlowCloud); }, 8000, "真实脚本与悬浮条");
+      await sleep(220);
+      if(mode === "overview"){
+        ensureDockOpen();
+        window.scrollTo(0, 0);
+        note("自动演示：已展开真实 ClassFlow 悬浮条（?auto=overview）。", "info");
+      } else if(mode === "roster"){
+        await showRoster();
+      } else if(mode === "a1fill"){
+        await openA1Input();
+        note("A1 示例名单已填入真实导入框（?auto=a1fill）。截图后请点“解析并预览”。", "info");
+      } else if(mode === "a1"){
+        await runA1();
+      } else if(mode === "a1done"){
+        await runA1({ confirm: true });
+      } else if(mode === "a4"){
+        await openStats();
+      } else if(mode === "a5dialog"){
+        await openArchiveDialogFlow();
+      } else if(mode === "a5"){
+        await openArchiveDialogFlow();
+        await clickGenerateArchive();
+      } else if(mode === "a2"){
+        await waitFor(function(){ return autoState.degraded; }, 10000, "A2 降级事件");
+        await sleep(180);
+      } else {
+        note("未知自动模式：" + mode, "warn");
+      }
+      await sleep(500);
+      autoState.done = true;
+    } catch(e){
+      autoState.error = (e && e.message) ? e.message : String(e);
+      autoState.done = true;
+      note("自动演示未完成：" + autoState.error, "err");
+      try { console.error("[Demo11 auto]", e); } catch(e2){}
+    }
+  }
+
+  function init(){
+    bindButtons();
+    var cb = byId("rhFailToggle");
+    if(cb) cb.checked = !!(window.__demoMock && window.__demoMock.isFail());
+    autoState.failMode = !!(window.__demoMock && window.__demoMock.isFail());
+    refreshStatus();
+    setInterval(refreshStatus, 1000);
+    if(AUTO){
+      var b = byId("rhAutoBadge");
+      if(b){ b.hidden = false; b.textContent = "自动演示：" + AUTO + "（?auto=" + AUTO + "）· 等同模拟点击"; }
+      runAuto(AUTO);
+    }
+  }
+
+  /* 自动化验证入口（只暴露助手与只读状态；不暴露内部业务函数） */
+  window.Demo11 = {
+    a1: function(){ return runA1(); },
+    a1done: function(){ return runA1({ confirm: true }); },
+    publish: publishExample,
+    stats: openStats,
+    archiveDialog: openArchiveDialogFlow,
+    archiveGenerate: clickGenerateArchive,
+    reconnect: reconnect,
+    setFail: setFail,
+    roster: showRoster,
+    state: autoState,
+    A1_TEXT: A1_TEXT
+  };
+
+  init();
+})();
+</script>
+</body>
+</html>

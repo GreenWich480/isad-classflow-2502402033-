@@ -1,0 +1,1740 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ClassFlow 课堂演示台 · A1/A4/A5 真实逻辑（本地虚构数据）</title>
+<meta name="description" content="ClassFlow 期末上机现场演示台：加载真实 classflow-core.js，用全部虚构数据演示 A1 名单校验、A4 答题统计、A5 课堂档案包；不连接云端、不写仓库。">
+<style>
+  :root{
+    --bg:#f3f6fb; --bg-2:#eef4ff; --card:#ffffff;
+    --ink:#0f172a; --ink-2:#334155; --ink-3:#475569; --muted:#64748b;
+    --line:#e2e8f0; --line-2:#cbd5e1;
+    --brand:#2563eb; --brand-dark:#1d4ed8; --brand-ink:#1e3a8a;
+    --brand-soft:#eff6ff; --brand-border:#bfdbfe;
+    --ok:#15803d; --ok-bg:#f0fdf4; --ok-border:#bbf7d0; --ok-soft:#dcfce7;
+    --warn:#b45309; --warn-bg:#fffbeb; --warn-border:#fde68a; --warn-soft:#fef3c7;
+    --err:#b91c1c; --err-bg:#fef2f2; --err-border:#fecaca; --err-soft:#fee2e2;
+    --violet:#6d28d9; --violet-bg:#f5f3ff; --violet-border:#ddd6fe;
+    --shadow:0 1px 2px rgba(15,23,42,.04), 0 14px 34px rgba(15,23,42,.07);
+    --shadow-soft:0 1px 2px rgba(15,23,42,.04), 0 6px 18px rgba(15,23,42,.05);
+    --radius:16px; --radius-sm:11px;
+    --mono:ui-monospace,"Cascadia Mono","Cascadia Code",Consolas,"SFMono-Regular",Menlo,monospace;
+  }
+  *{box-sizing:border-box;}
+  html{scroll-behavior:auto;}
+  body{
+    margin:0;background:
+      radial-gradient(1100px 420px at 8% -12%, #dbeafe 0%, rgba(219,234,254,0) 62%),
+      radial-gradient(900px 380px at 100% 0%, #e0f2fe 0%, rgba(224,242,254,0) 58%),
+      var(--bg);
+    color:var(--ink);line-height:1.65;-webkit-font-smoothing:antialiased;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;
+  }
+  [hidden]{display:none !important;}
+  code{
+    font-family:var(--mono);font-size:.9em;background:#f1f5f9;color:#0f172a;
+    padding:1px 5px;border-radius:5px;border:1px solid #e2e8f0;word-break:break-word;
+  }
+  .skip-link{position:absolute;left:12px;top:-70px;z-index:200;background:#1d4ed8;color:#fff;
+    padding:10px 14px;border-radius:10px;font-weight:700;text-decoration:none;box-shadow:var(--shadow);}
+  .skip-link:focus{top:12px;}
+  :focus-visible{outline:3px solid #1d4ed8;outline-offset:2px;border-radius:8px;}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
+
+  /* ---------- 顶栏 ---------- */
+  .topbar{background:rgba(255,255,255,.88);border-bottom:1px solid var(--line);backdrop-filter:blur(10px);}
+  .topbar-inner{max-width:1320px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;}
+  .brand{display:flex;align-items:center;gap:12px;min-width:0;}
+  .brand-mark{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:#fff;font-weight:800;
+    font-size:15px;letter-spacing:.5px;background:linear-gradient(140deg,#1d4ed8,#0ea5e9);
+    box-shadow:0 6px 16px rgba(37,99,235,.3);flex:none;}
+  .brand-name{font-weight:800;font-size:17px;letter-spacing:.2px;line-height:1.3;}
+  .brand-sub{font-size:12px;color:var(--muted);line-height:1.4;}
+  .topbar-status{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto;}
+  .status{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:5px 10px;
+    border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--ink-3);white-space:nowrap;}
+  .status .dot{width:8px;height:8px;border-radius:50%;background:#94a3b8;flex:none;}
+  .status.ok{background:var(--ok-bg);border-color:var(--ok-border);color:var(--ok);}
+  .status.ok .dot{background:var(--ok);}
+  .status.err{background:var(--err-bg);border-color:var(--err-border);color:var(--err);}
+  .status.err .dot{background:var(--err);}
+  .status.warn{background:var(--warn-bg);border-color:var(--warn-border);color:var(--warn);}
+  .status.warn .dot{background:#d97706;}
+
+  /* ---------- 标签导航 ---------- */
+  .tabbar{position:sticky;top:0;z-index:50;background:rgba(243,246,251,.93);backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--line);}
+  .tabbar-inner{max-width:1320px;margin:0 auto;padding:8px 28px;display:flex;gap:6px;overflow-x:auto;
+    scrollbar-width:thin;align-items:center;}
+  .tab{display:inline-flex;align-items:baseline;gap:7px;min-height:44px;padding:8px 13px;border:1px solid transparent;
+    background:transparent;border-radius:11px;color:var(--ink-3);font:inherit;font-size:14px;font-weight:700;
+    cursor:pointer;white-space:nowrap;flex:none;transition:background .15s,border-color .15s,color .15s;}
+  .tab:hover{background:#fff;border-color:var(--line);}
+  .tab[aria-selected="true"]{background:#fff;color:var(--brand-dark);border-color:var(--brand-border);
+    box-shadow:0 3px 10px rgba(37,99,235,.12);}
+  .tab-k{line-height:1.2;}
+  .tab-t{font-size:11px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums;line-height:1.2;}
+  .tab[aria-selected="true"] .tab-t{color:var(--brand);}
+
+  /* ---------- 布局与通用 ---------- */
+  .wrap{max-width:1320px;margin:0 auto;padding:24px 28px 44px;}
+  .panel{outline:none;}
+  .eyebrow{font-size:12px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--brand);margin-bottom:4px;}
+  h1,h2,h3{color:var(--ink);letter-spacing:-.2px;}
+  h1{font-size:30px;line-height:1.25;margin:4px 0 10px;}
+  h2{font-size:23px;line-height:1.3;margin:0 0 7px;}
+  h3{font-size:15px;line-height:1.4;margin:0;}
+  p{margin:8px 0;}
+  .section-head{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;margin-bottom:16px;flex-wrap:wrap;}
+  .section-desc{color:var(--ink-3);font-size:14px;margin:6px 0 8px;max-width:80ch;}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
+  .chip{display:inline-flex;align-items:center;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;
+    border:1px solid var(--line);background:#fff;color:var(--ink-3);white-space:nowrap;}
+  .chip-blue{background:var(--brand-soft);border-color:var(--brand-border);color:var(--brand-dark);}
+  .chip-green{background:var(--ok-bg);border-color:var(--ok-border);color:var(--ok);}
+  .chip-amber{background:var(--warn-bg);border-color:var(--warn-border);color:var(--warn);}
+  .chip-violet{background:var(--violet-bg);border-color:var(--violet-border);color:var(--violet);}
+  .chip-gray{background:#f1f5f9;color:var(--ink-3);}
+  .api-note{font-size:11.5px;color:var(--ink-3);background:#fff;border:1px solid var(--line);border-radius:10px;
+    padding:7px 11px;max-width:100%;box-shadow:var(--shadow-soft);}
+  .api-note code{background:transparent;border:0;padding:0;font-size:11.5px;}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow-soft);padding:16px 18px;}
+  .card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;}
+  .card-head h3{font-size:15px;}
+  .muted{color:var(--muted);}
+  .hint{font-size:12.5px;color:var(--muted);line-height:1.6;margin:7px 0 0;}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 16px;
+    border:1px solid transparent;border-radius:11px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;
+    text-decoration:none;transition:background .15s,border-color .15s,box-shadow .15s,transform .05s;white-space:nowrap;}
+  .btn:active{transform:translateY(1px);}
+  .btn-primary{background:var(--brand);color:#fff;box-shadow:0 5px 14px rgba(37,99,235,.28);}
+  .btn-primary:hover{background:var(--brand-dark);}
+  .btn-ghost{background:#fff;border-color:var(--line-2);color:var(--ink-2);}
+  .btn-ghost:hover{background:#f8fafc;border-color:#94a3b8;}
+  .btn-soft{background:var(--brand-soft);border-color:var(--brand-border);color:var(--brand-dark);}
+  .btn-soft:hover{background:#dbeafe;}
+  .btn:disabled,.btn[aria-disabled="true"]{opacity:.5;cursor:not-allowed;box-shadow:none;transform:none;}
+  .btn-sm{min-height:38px;padding:0 12px;font-size:13px;border-radius:9px;}
+  .btn-xs{min-height:36px;padding:0 10px;font-size:12.5px;border-radius:8px;}
+  .btn-block{width:100%;}
+  .btn-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+  .icon-btn{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--ink-3);
+    font-size:20px;line-height:1;cursor:pointer;display:grid;place-items:center;flex:none;}
+  .icon-btn:hover{background:#f1f5f9;}
+  .pill{display:inline-flex;align-items:center;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;
+    background:#f1f5f9;color:var(--ink-3);border:1px solid transparent;white-space:nowrap;line-height:1.6;}
+  .pill-green{background:var(--ok-bg);color:var(--ok);border-color:var(--ok-border);}
+  .pill-amber{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-border);}
+  .pill-err{background:var(--err-bg);color:var(--err);border-color:var(--err-border);}
+  .pill-blue{background:var(--brand-soft);color:var(--brand-dark);border-color:var(--brand-border);}
+  .pill-gray{background:#f1f5f9;color:var(--ink-3);border-color:var(--line);}
+  .pill-violet{background:var(--violet-bg);color:var(--violet);border-color:var(--violet-border);}
+  .badge{display:inline-flex;align-items:center;padding:2px 7px;border-radius:999px;font-size:11.5px;font-weight:700;
+    line-height:1.55;white-space:nowrap;}
+  .badge-ok{background:var(--ok-soft);color:var(--ok);}
+  .badge-skip{background:#e2e8f0;color:#334155;}
+  .badge-err{background:var(--err-soft);color:var(--err);}
+  .badge-warn{background:var(--warn-soft);color:var(--warn);}
+  .badge-muted{background:#f1f5f9;color:var(--muted);}
+  .status-line{font-size:12.5px;color:var(--ink-3);margin:10px 0 0;min-height:20px;}
+  .status-line.is-ok{color:var(--ok);}
+  .status-line.is-err{color:var(--err);}
+  .status-line.is-info{color:var(--ink-3);}
+  .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:12px;background:#fff;}
+  .data-table{width:100%;border-collapse:collapse;font-size:13px;}
+  .data-table th,.data-table td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:middle;}
+  .data-table thead th{background:#f8fafc;color:var(--ink-3);font-size:12px;font-weight:800;white-space:nowrap;letter-spacing:.02em;}
+  .data-table tbody tr:last-child > *{border-bottom:0;}
+  .empty-cell{text-align:center !important;color:var(--muted);padding:26px 12px !important;}
+  .dash{color:#94a3b8;}
+  .mono{font-family:var(--mono);font-size:12.5px;letter-spacing:-.1px;}
+  .code-block{font-family:var(--mono);font-size:12.5px;line-height:1.65;background:#0f172a;color:#e2e8f0;
+    border-radius:12px;padding:13px 14px;overflow-x:auto;margin:8px 0 0;white-space:pre;}
+  .code-block .c{color:#94a3b8;}
+
+  /* ---------- 开场 ---------- */
+  .hero{background:linear-gradient(135deg,#eff6ff 0%,#ffffff 52%,#f0f9ff 100%);border:1px solid #dbeafe;
+    border-radius:20px;padding:26px 28px;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(300px,.82fr);
+    gap:26px;align-items:start;box-shadow:var(--shadow-soft);margin-bottom:20px;}
+  .hero .eyebrow{font-size:11.5px;}
+  .hero .lead{font-size:14.5px;color:var(--ink-2);margin:0 0 12px;max-width:64ch;}
+  .value-line{background:#fff;border:1px solid var(--brand-border);border-left:4px solid var(--brand);border-radius:0 11px 11px 0;
+    padding:9px 13px;font-size:13.5px;font-weight:600;color:var(--ink-2);margin:12px 0 16px;}
+  .value-line b{color:var(--brand-ink);}
+  .hero-actions{display:flex;gap:9px;flex-wrap:wrap;}
+  .route{background:#fff;border:1px solid #dbeafe;border-radius:16px;padding:15px 16px;box-shadow:var(--shadow-soft);}
+  .route-title{display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:13.5px;margin-bottom:8px;}
+  .route-title span{font-size:11.5px;color:var(--brand);background:var(--brand-soft);border:1px solid var(--brand-border);
+    padding:1px 8px;border-radius:999px;font-weight:700;}
+  .route-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;}
+  .route-list li{display:flex;gap:10px;align-items:flex-start;padding:6px 0;border-bottom:1px dashed #e8eef7;}
+  .route-list li:last-child{border-bottom:0;}
+  .route-time{font-family:var(--mono);font-size:11.5px;font-weight:700;color:var(--brand-dark);background:var(--brand-soft);
+    border-radius:6px;padding:1px 6px;min-width:42px;text-align:center;margin-top:2px;}
+  .route-list b{display:block;font-size:13px;line-height:1.45;}
+  .route-list small{display:block;font-size:11.5px;color:var(--muted);line-height:1.5;}
+  .scope-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:10px 0 20px;}
+  .scope-card{background:#fff;border:1px solid var(--line);border-radius:13px;padding:12px 13px;box-shadow:var(--shadow-soft);}
+  .scope-card h3{font-size:13.5px;margin:5px 0 4px;}
+  .scope-card p{font-size:12px;color:var(--ink-3);margin:0;line-height:1.55;}
+  .scope-top{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;}
+  .scope-id{font-family:var(--mono);font-weight:800;font-size:13px;color:var(--brand-dark);}
+  .scope-card.muted{background:#f8fafc;border-style:dashed;box-shadow:none;}
+  .scope-card.muted .scope-id{color:var(--muted);}
+  .scope-card.muted p{color:var(--muted);}
+  .pill-must{background:var(--brand-soft);color:var(--brand-dark);border-color:var(--brand-border);}
+  .pill-should{background:var(--ok-bg);color:var(--ok);border-color:var(--ok-border);}
+  .pill-could{background:#f1f5f9;color:var(--ink-3);border-color:var(--line);}
+  .block-title{font-size:16px;margin:22px 0 8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .block-title .tag{font-size:11px;font-weight:700;color:var(--muted);background:#fff;border:1px solid var(--line);
+    border-radius:999px;padding:1px 8px;}
+  .trace-wrap{border:1px solid var(--line);border-radius:14px;overflow-x:auto;background:#fff;box-shadow:var(--shadow-soft);}
+  .trace-table{width:100%;border-collapse:collapse;font-size:12.5px;min-width:880px;}
+  .trace-table th,.trace-table td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--line);vertical-align:top;}
+  .trace-table thead th{background:#f8fafc;font-size:11.5px;color:var(--ink-3);font-weight:800;white-space:nowrap;}
+  .trace-table tbody tr:last-child td{border-bottom:0;}
+  .trace-table td:first-child{font-weight:800;color:var(--brand-dark);white-space:nowrap;}
+  .trace-table code{font-size:11.5px;}
+  .proof-card{margin-top:16px;background:linear-gradient(135deg,#f0fdf4,#ffffff 70%);border:1px solid var(--ok-border);
+    border-radius:14px;padding:14px 16px;display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,.9fr);gap:16px;}
+  .proof-card h3{font-size:14px;margin-bottom:5px;}
+  .proof-card p{font-size:12.5px;color:var(--ink-3);margin:5px 0;}
+  .api-list{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;}
+  .api-list code{font-size:11px;background:#fff;border:1px solid var(--ok-border);color:#166534;padding:1px 6px;}
+  .proof-side{background:#fff;border:1px solid var(--line);border-radius:11px;padding:10px 12px;font-size:12px;color:var(--ink-3);}
+  .proof-side b{color:var(--ink);}
+  .proof-side ul{margin:5px 0 0;padding-left:17px;}
+  .proof-side li{margin:3px 0;}
+
+  /* ---------- A1 ---------- */
+  .a1-grid{display:grid;grid-template-columns:minmax(340px,.92fr) minmax(0,1.5fr);gap:16px;align-items:start;}
+  .field-label{display:block;font-size:12px;font-weight:700;color:var(--ink-3);margin:2px 0 6px;}
+  .csv-editor{width:100%;min-height:218px;resize:vertical;border:1px solid var(--line-2);border-radius:11px;
+    background:#fbfdff;color:#0f172a;padding:11px 12px;font-family:var(--mono);font-size:12px;line-height:1.7;
+    tab-size:2;white-space:pre;overflow:auto;display:block;}
+  .csv-editor:focus{background:#fff;border-color:var(--brand);}
+  .btn-row{margin-top:10px;}
+  .dirty-hint{font-size:12px;color:var(--warn);background:var(--warn-bg);border:1px solid var(--warn-border);
+    border-radius:9px;padding:7px 10px;margin:9px 0 0;}
+  .rulebox{margin-top:12px;background:#f8fafc;border:1px solid var(--line);border-radius:11px;padding:10px 12px;}
+  .rulebox-title{font-size:12px;font-weight:800;color:var(--ink-3);margin-bottom:4px;}
+  .rulebox ul{margin:0;padding-left:17px;font-size:12px;color:var(--ink-3);line-height:1.65;}
+  .rulebox li{margin:2px 0;}
+  .rulebox-note{font-size:11.5px;color:var(--muted);margin:6px 0 0;}
+  .a1-summary{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+    background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:9px 12px;margin-bottom:10px;}
+  .sum-main{font-size:15px;font-weight:800;display:flex;align-items:baseline;gap:4px;flex-wrap:wrap;}
+  .sum-main b{font-size:23px;line-height:1;margin:0 2px;}
+  .sum-ok{color:var(--ok);}
+  .sum-skip{color:var(--warn);}
+  .sum-sep{color:#94a3b8;font-weight:600;}
+  .sum-chips{display:flex;flex-wrap:wrap;gap:5px;}
+  .sum-chip{font-size:11.5px;color:var(--ink-3);background:#fff;border:1px solid var(--line);border-radius:999px;padding:1px 8px;white-space:nowrap;}
+  .sum-chip b{font-weight:800;color:var(--ink);}
+  .sum-chip.zero{color:#94a3b8;}
+  .sum-chip.zero b{color:#94a3b8;}
+  .a1-table{min-width:630px;}
+  .a1-table th[scope="row"]{font-family:var(--mono);font-size:12.5px;color:var(--ink);background:#f8fafc;white-space:nowrap;}
+  .row-sub{display:block;font-family:inherit;font-size:10px;font-weight:600;color:var(--muted);letter-spacing:0;}
+  .a1-table td{font-size:12.5px;}
+  .badge-cell{display:flex;flex-wrap:wrap;gap:4px;align-items:center;}
+  .a1-table tr.row-dup > *{background:#fff1f2 !important;}
+  .a1-table tr.row-dup > :first-child{box-shadow:inset 4px 0 0 #e11d48;}
+  .a1-table tr.row-warn > *{background:#fffbeb !important;}
+  .a1-table tr.row-warn > :first-child{box-shadow:inset 4px 0 0 #d97706;}
+  .a1-table tr.row-empty > *{background:#f8fafc !important;color:var(--muted);}
+  .a1-table tr.row-empty > :first-child{box-shadow:inset 4px 0 0 #cbd5e1;}
+  .table-note{font-size:11.5px;color:var(--muted);margin:7px 0 0;line-height:1.55;}
+  .warn-box{margin-top:10px;background:var(--warn-bg);border:1px solid var(--warn-border);border-radius:11px;padding:9px 12px;}
+  .warn-title{font-size:12px;font-weight:800;color:#92400e;margin-bottom:3px;}
+  .warn-title span{font-weight:600;color:#a16207;}
+  .warn-box ul{margin:0;padding-left:17px;font-size:12px;color:#78350f;line-height:1.65;}
+  .warn-box li{margin:2px 0;}
+
+  /* ---------- A4 ---------- */
+  .toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px;}
+  .seg{display:inline-flex;background:#e9eef7;border-radius:11px;padding:3px;gap:2px;}
+  .seg-btn{border:0;background:transparent;font:inherit;font-size:12.5px;font-weight:700;color:var(--ink-3);
+    min-height:40px;padding:0 12px;border-radius:9px;cursor:pointer;white-space:nowrap;}
+  .seg-btn:hover{color:var(--ink);}
+  .seg-btn[aria-pressed="true"]{background:#fff;color:var(--brand-dark);box-shadow:0 2px 7px rgba(15,23,42,.1);}
+  .toolbar-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:12px;}
+  .kpi{background:#fff;border:1px solid var(--line);border-radius:13px;padding:10px 13px;box-shadow:var(--shadow-soft);}
+  .kpi-label{font-size:11.5px;font-weight:700;color:var(--muted);letter-spacing:.02em;}
+  .kpi-num{font-size:26px;font-weight:800;line-height:1.25;font-variant-numeric:tabular-nums;letter-spacing:-.5px;color:var(--ink);}
+  .kpi-num.na{color:var(--muted);}
+  .kpi-sub{font-size:11.5px;color:var(--muted);line-height:1.45;}
+  .kpi-ok{border-color:var(--ok-border);background:linear-gradient(180deg,#f7fef9,#fff);}
+  .kpi-ok .kpi-num{color:var(--ok);}
+  .kpi-warn{border-color:var(--warn-border);background:linear-gradient(180deg,#fffdf5,#fff);}
+  .kpi-warn .kpi-num{color:var(--warn);}
+  .kpi-brand{border-color:var(--brand-border);background:linear-gradient(180deg,#f5f9ff,#fff);}
+  .kpi-brand .kpi-num{color:var(--brand-dark);}
+  .a4-grid{display:grid;grid-template-columns:minmax(0,1.22fr) minmax(0,1fr);gap:14px;align-items:start;}
+  .qstem{font-size:14.5px;font-weight:600;line-height:1.65;margin:2px 0 12px;color:var(--ink);}
+  .dist{display:flex;flex-direction:column;gap:9px;}
+  .dist-row{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(90px,.8fr) auto;gap:10px;align-items:center;
+    border:1px solid var(--line);border-radius:11px;padding:7px 10px;background:#fff;}
+  .dist-row.correct{border-color:var(--ok-border);background:#f7fef9;}
+  .dist-opt{display:flex;align-items:center;gap:7px;min-width:0;flex-wrap:wrap;}
+  .opt-tag{width:25px;height:25px;border-radius:7px;display:grid;place-items:center;font-family:var(--mono);
+    font-weight:800;font-size:12px;background:#eef2f7;color:var(--ink-2);flex:none;}
+  .dist-row.correct .opt-tag{background:var(--ok);color:#fff;}
+  .opt-text{font-size:12.5px;font-weight:600;color:var(--ink);overflow-wrap:anywhere;}
+  .opt-badge{font-size:10.5px;font-weight:800;color:var(--ok);background:var(--ok-soft);border-radius:999px;padding:1px 6px;white-space:nowrap;}
+  .dist-bar{height:18px;border-radius:6px;background:#eef2f7;overflow:hidden;}
+  .dist-bar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,#60a5fa,#2563eb);min-width:0;}
+  .dist-row.correct .dist-bar i{background:linear-gradient(90deg,#4ade80,#16a34a);}
+  .dist-num{font-size:12px;color:var(--ink-3);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
+  .dist-num b{font-size:14px;color:var(--ink);}
+  .dist-row.correct .dist-num b{color:var(--ok);}
+  .invalid-note{font-size:12px;color:var(--ink-3);margin:10px 0 0;background:#fffbeb;border:1px dashed var(--warn-border);
+    border-radius:9px;padding:6px 9px;}
+  .empty-state{text-align:center;padding:20px 12px 16px;border:1px dashed var(--line-2);border-radius:12px;background:#fbfdff;color:var(--ink-3);}
+  .empty-ico{font-size:32px;line-height:1;color:#94a3b8;margin-bottom:4px;}
+  .empty-title{font-size:16px;font-weight:800;color:var(--ink-2);}
+  .empty-state p{font-size:12.5px;color:var(--muted);margin:5px auto 0;max-width:52ch;}
+  .scope-box{background:#fffbeb;border:1px solid var(--warn-border);border-radius:11px;padding:8px 11px;}
+  .scope-label{font-size:11px;font-weight:800;color:#92400e;letter-spacing:.02em;}
+  .scope-text{font-size:12.5px;color:#78350f;line-height:1.55;margin-top:2px;}
+  .formula{font-size:12px;color:#92400e;font-weight:700;margin-top:4px;line-height:1.55;font-variant-numeric:tabular-nums;}
+  .boundary{margin-top:11px;}
+  .boundary-title{font-size:12px;font-weight:800;color:var(--ink-3);margin-bottom:4px;}
+  .boundary-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px;}
+  .boundary-list li{display:flex;justify-content:space-between;gap:10px;font-size:11.5px;padding:4px 8px;border-radius:8px;line-height:1.5;}
+  .boundary-list li span{color:var(--ink-3);}
+  .boundary-list li b{font-weight:700;text-align:right;}
+  .boundary-list li.show{background:var(--ok-bg);border:1px solid var(--ok-border);}
+  .boundary-list li.show b{color:var(--ok);}
+  .boundary-list li.hide{background:#f8fafc;border:1px solid var(--line);}
+  .boundary-list li.hide b{color:var(--ink-3);}
+  .csv-details{margin-top:10px;border:1px solid var(--line);border-radius:10px;background:#fbfdff;overflow:hidden;}
+  .csv-details summary{cursor:pointer;font-size:12px;font-weight:700;color:var(--ink-2);padding:8px 10px;min-height:38px;display:flex;align-items:center;}
+  .csv-details summary:hover{background:#f8fafc;}
+  .csv-details pre{margin:0;border-radius:0;max-height:220px;overflow:auto;font-size:11.5px;white-space:pre;}
+
+  /* ---------- A5 ---------- */
+  .path-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+    background:#0f172a;color:#e2e8f0;border-radius:13px;padding:10px 14px;margin-bottom:12px;}
+  .path-left{display:flex;align-items:center;gap:9px;flex-wrap:wrap;min-width:0;}
+  .path-label{font-size:11px;font-weight:700;color:#93c5fd;letter-spacing:.04em;}
+  .path-bar code{background:rgba(255,255,255,.08);border-color:rgba(148,163,184,.35);color:#bfdbfe;font-size:12.5px;
+    padding:2px 7px;overflow-wrap:anywhere;}
+  .path-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+  .path-meta .pill{white-space:nowrap;}
+  .path-hint{font-size:11.5px;color:var(--muted);margin:0 0 12px;}
+  .a5-grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(300px,.85fr);gap:14px;align-items:start;}
+  .file-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;}
+  .file-item{border:1px solid var(--line);border-radius:11px;background:#fbfdff;padding:9px 10px;
+    display:flex;flex-direction:column;gap:5px;min-width:0;}
+  .file-item:hover{border-color:var(--brand-border);background:#fff;}
+  .file-top{display:flex;align-items:center;justify-content:space-between;gap:6px;}
+  .fname{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--ink);background:transparent;border:0;padding:0;
+    overflow-wrap:anywhere;}
+  .file-type{font-size:9.5px;font-weight:800;letter-spacing:.04em;border-radius:5px;padding:1px 5px;flex:none;}
+  .ft-json{background:var(--brand-soft);color:var(--brand-dark);}
+  .ft-csv{background:var(--ok-bg);color:var(--ok);}
+  .file-meta{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--muted);line-height:1.4;}
+  .file-actions{display:flex;gap:5px;margin-top:1px;}
+  .file-actions .btn{flex:1;min-height:34px;padding:0 6px;font-size:12px;}
+  .checks-card{margin-top:12px;}
+  .checks{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+  .check-item{display:flex;align-items:flex-start;gap:8px;border:1px solid var(--line);border-radius:10px;padding:7px 9px;background:#fbfdff;}
+  .check-item.ok{border-color:var(--ok-border);background:#f7fef9;}
+  .check-item.fail{border-color:var(--err-border);background:var(--err-bg);}
+  .check-ico{font-weight:900;font-size:13px;line-height:1.45;color:var(--ok);flex:none;}
+  .check-item.fail .check-ico{color:var(--err);}
+  .check-label{font-size:12px;font-weight:700;color:var(--ink);line-height:1.5;}
+  .check-detail{font-size:11px;color:var(--muted);line-height:1.5;}
+  .a5-aside{display:flex;flex-direction:column;gap:12px;}
+  .privacy-card{border-color:var(--ok-border);background:linear-gradient(180deg,#f7fef9,#fff 60%);}
+  .privacy-result{font-size:13px;font-weight:800;color:var(--ok);display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:6px;}
+  .privacy-result.fail{color:var(--err);}
+  .privacy-result code{font-size:11px;}
+  .privacy-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px;}
+  .priv-item{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--ink-3);
+    padding:4px 8px;border-radius:8px;background:#fff;border:1px solid var(--line);}
+  .priv-item b{font-weight:700;color:var(--ok);white-space:nowrap;}
+  .priv-item.fail{border-color:var(--err-border);background:var(--err-bg);}
+  .priv-item.fail b{color:var(--err);white-space:normal;text-align:right;}
+  .priv-left{display:flex;align-items:center;gap:6px;min-width:0;}
+  .priv-ico{font-weight:900;color:var(--ok);flex:none;}
+  .priv-item.fail .priv-ico{color:var(--err);}
+  .tamper-row{margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+  .git-note{font-size:12px;color:var(--ink-3);line-height:1.6;background:#f8fafc;border:1px solid var(--line);border-radius:11px;padding:9px 11px;margin-top:10px;}
+  .git-note b{color:var(--ink);}
+  .a5-foot{margin-top:12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;
+    background:#fff;border:1px solid var(--line);border-radius:12px;padding:9px 12px;box-shadow:var(--shadow-soft);}
+  .a5-foot p{margin:0;font-size:12px;color:var(--ink-3);line-height:1.55;}
+  .a5-foot .btn{flex:none;}
+
+  /* ---------- 证据与边界 ---------- */
+  .evidence-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start;}
+  .evidence-card h3{font-size:15px;margin-bottom:6px;}
+  .evidence-card p{font-size:12.5px;color:var(--ink-3);line-height:1.65;margin:6px 0;}
+  .evidence-card ul{margin:6px 0 0;padding-left:18px;font-size:12.5px;color:var(--ink-3);line-height:1.65;}
+  .evidence-card li{margin:4px 0;}
+  .evidence-card li b{color:var(--ink);}
+  .evidence-card .code-block{font-size:11.5px;line-height:1.6;}
+  .boundary-mini{display:flex;flex-direction:column;gap:5px;margin-top:8px;}
+  .boundary-mini div{font-size:12px;padding:5px 8px;border-radius:8px;line-height:1.55;}
+  .boundary-mini .good{background:var(--ok-bg);border:1px solid var(--ok-border);color:#166534;}
+  .boundary-mini .warn2{background:var(--warn-bg);border:1px solid var(--warn-border);color:#78350f;}
+  .boundary-mini .bad{background:var(--err-bg);border:1px solid var(--err-border);color:#991b1b;}
+
+  /* ---------- 页脚 ---------- */
+  .site-footer{border-top:1px solid var(--line);background:rgba(255,255,255,.72);margin-top:8px;}
+  .footer-inner{max-width:1320px;margin:0 auto;padding:16px 28px 22px;font-size:12px;color:var(--muted);line-height:1.7;}
+  .footer-main{font-weight:800;color:var(--ink-2);font-size:12.5px;}
+  .footer-inner code{font-size:11px;}
+
+  /* ---------- 弹层与提示 ---------- */
+  .core-error{max-width:1320px;margin:12px auto 0;padding:10px 14px;background:var(--err-bg);border:1px solid var(--err-border);
+    color:#7f1d1d;border-radius:12px;font-size:13px;line-height:1.65;}
+  .core-error code{background:#fff;border-color:var(--err-border);}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);z-index:120;background:#0f172a;color:#fff;
+    padding:10px 16px;border-radius:11px;font-size:13px;font-weight:600;box-shadow:0 12px 30px rgba(15,23,42,.3);
+    opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:min(92vw,560px);text-align:center;}
+  .toast.show{opacity:1;transform:translate(-50%,0);}
+  .file-dialog{width:min(920px,94vw);max-height:88vh;border:0;border-radius:18px;padding:0;background:#fff;
+    box-shadow:0 30px 80px rgba(15,23,42,.4);overflow:hidden;color:var(--ink);}
+  .file-dialog::backdrop{background:rgba(15,23,42,.58);backdrop-filter:blur(2px);}
+  .file-dialog[open]{display:flex;flex-direction:column;}
+  .dialog-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px 18px 10px;
+    border-bottom:1px solid var(--line);background:linear-gradient(100deg,#f8fafc,#eff6ff);}
+  .dialog-head h2{font-size:18px;margin:1px 0 2px;font-family:var(--mono);word-break:break-all;}
+  .dialog-meta{font-size:11.5px;color:var(--muted);}
+  .dialog-body{padding:12px 18px 4px;overflow:auto;flex:1;min-height:0;}
+  .file-note{font-size:12.5px;color:var(--ink-3);background:#f0fdf4;border:1px solid var(--ok-border);border-radius:10px;
+    padding:8px 10px;margin-bottom:10px;line-height:1.6;}
+  .file-content{font-family:var(--mono);font-size:12px;line-height:1.65;background:#0f172a;color:#e2e8f0;border-radius:11px;
+    padding:12px 13px;overflow:auto;max-height:48vh;margin:0;white-space:pre;tab-size:2;}
+  .dialog-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+    padding:10px 18px 14px;border-top:1px solid var(--line);background:#fbfcfe;}
+  .dialog-foot .path{font-family:var(--mono);font-size:11px;color:var(--muted);overflow-wrap:anywhere;}
+  .dialog-foot .btn-row{margin-top:0;}
+  .scroll-hint{display:none;font-size:11.5px;color:var(--muted);margin:5px 0 0;}
+
+  /* ---------- 响应式 ---------- */
+  @media (max-width:1120px){
+    .hero{grid-template-columns:1fr;}
+    .a1-grid{grid-template-columns:1fr;}
+    .a4-grid{grid-template-columns:1fr;}
+    .a5-grid{grid-template-columns:1fr;}
+    .scope-grid{grid-template-columns:repeat(3,minmax(0,1fr));}
+    .evidence-grid{grid-template-columns:1fr;}
+    .proof-card{grid-template-columns:1fr;}
+  }
+  @media (max-width:760px){
+    .topbar-inner{padding:10px 14px;gap:8px;}
+    .brand-sub{display:none;}
+    .brand-name{font-size:16px;}
+    .brand-mark{width:36px;height:36px;border-radius:10px;font-size:14px;}
+    .tabbar-inner{padding:6px 12px;gap:4px;}
+    .tab{padding:8px 10px;font-size:13px;gap:5px;}
+    .wrap{padding:16px 14px 30px;}
+    h1{font-size:24px;}
+    h2{font-size:20px;}
+    .hero{padding:18px 16px;gap:16px;border-radius:16px;}
+    .hero .lead{font-size:13.5px;}
+    .scope-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+    .kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+    .file-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+    .checks{grid-template-columns:1fr;}
+    .file-actions .btn{min-height:44px;font-size:12.5px;}
+    .section-head{align-items:flex-start;}
+    .api-note{width:100%;}
+    .csv-editor{font-size:11.5px;min-height:190px;}
+    .btn-row .btn{flex:1 1 140px;}
+    .scroll-hint{display:block;}
+    .a5-foot{grid-template-columns:1fr;}
+    .a5-foot .btn{width:100%;}
+    .dialog-head{padding:13px 14px 9px;}
+    .dialog-body{padding:10px 14px 2px;}
+    .dialog-foot{padding:9px 14px 12px;}
+    .file-content{max-height:42vh;font-size:11.5px;}
+    .footer-inner{padding:14px 14px 20px;}
+    .toast{bottom:14px;font-size:12.5px;}
+  }
+  @media (max-width:560px){
+    .file-grid{grid-template-columns:1fr;}
+    .scope-grid{grid-template-columns:1fr;}
+    .dist-row{grid-template-columns:minmax(0,1fr) auto;}
+    .dist-opt{grid-column:1;grid-row:1;}
+    .dist-num{grid-column:2;grid-row:1;}
+    .dist-bar{grid-column:1/-1;grid-row:2;}
+    .topbar-status{margin-left:0;width:100%;}
+    .toolbar{align-items:stretch;}
+    .toolbar-right{width:100%;}
+    .toolbar-right .btn{flex:1 1 auto;}
+    .seg{width:100%;}
+    .seg-btn{flex:1;}
+    .hero-actions .btn{flex:1 1 100%;}
+    .kpi-num{font-size:23px;}
+    .boundary-list li{flex-direction:column;gap:1px;}
+    .boundary-list li b{text-align:left;}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation:none !important;transition:none !important;}
+    html{scroll-behavior:auto;}
+  }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">跳到主要内容</a>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">CF</div>
+      <div>
+        <div class="brand-name">ClassFlow 课堂演示台</div>
+        <div class="brand-sub">A1 名单校验 · A4 答题统计 · A5 课堂档案包 · 期末上机现场演示</div>
+      </div>
+    </div>
+    <div class="topbar-status">
+      <span class="status" id="coreStatus" title="正在检查 05-实施成果/classflow-core.js"><span class="dot" aria-hidden="true"></span><span id="coreStatusText">正在加载真实核心…</span></span>
+      <span class="status ok"><span class="dot" aria-hidden="true"></span>本地 · 不联网</span>
+      <span class="status warn"><span class="dot" aria-hidden="true"></span>全部虚构数据</span>
+    </div>
+  </div>
+</header>
+
+<nav class="tabbar" aria-label="演示步骤导航">
+  <div class="tabbar-inner" role="tablist" aria-label="演示步骤">
+    <button class="tab" type="button" role="tab" id="tab-overview" aria-selected="true" aria-controls="panel-overview" tabindex="0" data-view="overview"><span class="tab-k">开场</span><span class="tab-t">0:00</span></button>
+    <button class="tab" type="button" role="tab" id="tab-a1" aria-selected="false" aria-controls="panel-a1" tabindex="-1" data-view="a1"><span class="tab-k">A1 名单校验</span><span class="tab-t">1:00</span></button>
+    <button class="tab" type="button" role="tab" id="tab-a4" aria-selected="false" aria-controls="panel-a4" tabindex="-1" data-view="a4"><span class="tab-k">A4 答题统计</span><span class="tab-t">3:30</span></button>
+    <button class="tab" type="button" role="tab" id="tab-a5" aria-selected="false" aria-controls="panel-a5" tabindex="-1" data-view="a5"><span class="tab-k">A5 档案包</span><span class="tab-t">5:30</span></button>
+    <button class="tab" type="button" role="tab" id="tab-evidence" aria-selected="false" aria-controls="panel-evidence" tabindex="-1" data-view="evidence"><span class="tab-k">证据与边界</span><span class="tab-t">7:00</span></button>
+  </div>
+</nav>
+
+<noscript>
+  <div class="core-error">本演示台需要 JavaScript 才能调用真实核心并完成 A1/A4/A5 计算；请启用 JavaScript，或改用 <code>09-网页设计原型.html</code> 查看界面设计稿。</div>
+</noscript>
+
+<div class="core-error" id="coreError" role="alert" hidden>
+  <strong>真实核心脚本未加载，A1/A4/A5 不会用复制逻辑冒充真实计算。</strong>
+  请确认 <code>05-实施成果/classflow-core.js</code> 与 <code>10-课堂演示台.html</code> 位于同一 <code>submission</code> 目录（不要只拷走 10 一个文件）。
+  若浏览器拦截本地脚本，可在 <code>submission</code> 目录执行 <code>python -m http.server 8000</code>，再打开 <code>http://localhost:8000/10-课堂演示台.html</code>。
+</div>
+
+<main id="main" class="wrap">
+
+  <!-- ================= 开场 ================= -->
+  <section class="panel" id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
+    <div class="hero">
+      <div>
+        <div class="eyebrow">期末上机成果 · 现场演示台</div>
+        <h1>一台笔记本，7–8 分钟，<br>把 A1 / A4 / A5 的真实逻辑跑一遍</h1>
+        <p class="lead">课堂数据散落在浏览器和云端、统计口径说不清、脏名单被静默跳过、断网时轮询空转。这个演示台用<b>本地虚构数据</b>和<b>真实核心</b>，把这四个问题的修复效果一步步摆在屏幕上——不连接云端、不写仓库。</p>
+        <div class="value-line"><b>一句话价值：</b>让每节课留下可复核的 9 文件档案，让统计口径与答案键边界说得清，让脏名单和断网不再静默。</div>
+        <div class="hero-actions">
+          <button class="btn btn-primary" type="button" data-goto="a1">从 A1 名单校验开始 <span aria-hidden="true">→</span></button>
+          <a class="btn btn-ghost" href="10-课堂演示指南.md">打开 10-课堂演示指南.md</a>
+        </div>
+      </div>
+      <aside class="route" aria-label="7 到 8 分钟演示路线">
+        <div class="route-title">现场路线 <span>7–8 min</span></div>
+        <ol class="route-list">
+          <li><span class="route-time">0:00</span><div><b>开场：问题—范围—价值</b><small>A1/A2/A4/A5 已实施；A3 只给方案；01/02 编号与追踪</small></div></li>
+          <li><span class="route-time">1:00</span><div><b>A1 名单校验</b><small>成功 6 行 / 跳过 2 行；重复学号高亮；非法学号与专业缺失提示</small></div></li>
+          <li><span class="route-time">3:30</span><div><b>A4 答题统计</b><small>A=6/10=60%；空状态；教师端 CSV；答案键隔离</small></div></li>
+          <li><span class="route-time">5:30</span><div><b>A5 档案包</b><small>9 文件；隐私自检；无答案键；逐文件/全部下载</small></div></li>
+          <li><span class="route-time">7:00</span><div><b>证据与收尾</b><small>73 断言；A2 边界；残余风险；Q&amp;A；现场记录</small></div></li>
+        </ol>
+      </aside>
+    </div>
+
+    <h2>范围：A1 / A2 / A4 / A5 已实施，A3 只给方案不实施</h2>
+    <div class="scope-grid">
+      <article class="scope-card">
+        <div class="scope-top"><span class="scope-id">A1</span><span class="pill pill-should">Should · 已实施</span></div>
+        <h3>名单健壮性</h3>
+        <p>重复/空行跳过并高亮；非法学号与专业缺失给行号提示；汇总“成功 / 跳过”。</p>
+      </article>
+      <article class="scope-card">
+        <div class="scope-top"><span class="scope-id">A2</span><span class="pill pill-should">Should · 已实施</span></div>
+        <h3>云端互动可靠性</h3>
+        <p>连续失败 3 次停止空转；可见补拉与去重已实现；现场不伪造断网，自动化覆盖边界见“证据与边界”。</p>
+      </article>
+      <article class="scope-card">
+        <div class="scope-top"><span class="scope-id">A4</span><span class="pill pill-must">Must · 已实施</span></div>
+        <h3>答题统计增强</h3>
+        <p>选项人数/占比、正确率、有效/无效拆分、口径可见、空状态、教师端 CSV。</p>
+      </article>
+      <article class="scope-card">
+        <div class="scope-top"><span class="scope-id">A5</span><span class="pill pill-must">Must · 已实施</span></div>
+        <h3>课堂档案包</h3>
+        <p>9 文件、目录/字段规范、脱敏与隐私自检、答案键隔离；教师按规范手动 Git 提交。</p>
+      </article>
+      <article class="scope-card muted">
+        <div class="scope-top"><span class="scope-id">A3</span><span class="pill pill-could">Could · 不实施</span></div>
+        <h3>教师身份改进</h3>
+        <p>纯前端做不到“凭据不出现在源码/控制台”；只给威胁模型、方案与残余风险。</p>
+      </article>
+    </div>
+
+    <h2 class="block-title">编号与追踪：从 01 的痛点到 02 的需求，再到本页与测试 <span class="tag">P → G → FR / UC → 演示 → TC</span></h2>
+    <div class="trace-wrap" tabindex="0" role="region" aria-label="需求追踪表，可横向滚动">
+      <table class="trace-table">
+        <caption class="sr-only">A1/A2/A4/A5/A3 从 01 痛点、目标，到 02 功能需求与用例，再到实现与测试的追踪关系</caption>
+        <thead>
+          <tr><th scope="col">演示</th><th scope="col">01 痛点 → 目标</th><th scope="col">02 需求（用例）</th><th scope="col">实现 / 本页</th><th scope="col">测试证据</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>A1 名单校验</td>
+            <td>P-05 → G-1 / G-3</td>
+            <td>FR-01、FR-12（UC-01 / UC-02）</td>
+            <td><code>validateRosterRows</code> · 本页 A1</td>
+            <td>TC-05 / TC-06</td>
+          </tr>
+          <tr>
+            <td>A2 可靠性</td>
+            <td>P-03 → G-3</td>
+            <td>FR-09（UC-06 / UC-08）</td>
+            <td><code>poll</code>、<code>bindVisibilityOnce</code>、<code>startLiveSync</code> · 本页不伪造断网</td>
+            <td>TC-12（自动化部分 + 现场/审阅）</td>
+          </tr>
+          <tr>
+            <td>A4 答题统计</td>
+            <td>P-04 → G-2</td>
+            <td>FR-07、FR-08（UC-13 / UC-14）</td>
+            <td><code>computeStats</code>、<code>statsToCsv</code> · 本页 A4</td>
+            <td>TC-07 / TC-08 / TC-09 / TC-15</td>
+          </tr>
+          <tr>
+            <td>A5 档案包</td>
+            <td>P-01、P-06 → G-1</td>
+            <td>FR-02 / 03 / 04 / 05 / 06（UC-04 / UC-15）</td>
+            <td><code>buildArchive</code>、<code>archiveStatsCsv</code>、<code>privacyCheck</code> · 本页 A5</td>
+            <td>TC-01 / TC-03 / TC-04 / TC-14（提交与冲突按手动 Git 与 07）</td>
+          </tr>
+          <tr>
+            <td>A3 身份（不实施）</td>
+            <td>P-02 → G-3</td>
+            <td>FR-11（UC-05）</td>
+            <td>仅方案：<code>04</code> §6.2；残余风险见“证据与边界”</td>
+            <td>TC-11（记录残余风险，不伪造通过）</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="proof-card">
+      <div>
+        <h3>真实核心，不是复制的演示逻辑</h3>
+        <p>本页只加载并调用 <code>05-实施成果/classflow-core.js</code> 的 <code>window.ClassFlowCore</code>；A1/A4/A5 全部走真实函数，本页没有另写一份统计、归档或隐私检查逻辑。</p>
+        <div class="api-list" aria-label="实际调用的核心 API">
+          <code>validateRosterRows</code><code>computeStats</code><code>statsToCsv</code><code>archiveStatsCsv</code><code>buildArchive</code><code>privacyCheck</code>
+        </div>
+      </div>
+      <div class="proof-side">
+        <b>本页的数据与边界</b>
+        <ul>
+          <li>全部数据虚构，与 <code>05-实施成果/tests/demo-fixture.js</code> 同源：5 名学生、3 条弹幕、1 道题、11 条答卷（10 有效 + 1 无效）。</li>
+          <li>A5 固定使用 fixture 与固定的 <code>generated_at</code>，输出与 <code>05-实施成果/data/classflow/demo-isad/demo-001/</code> 样本同源，便于逐文件核对。</li>
+          <li>本页不发起网络请求、不连云端、不写仓库、不写本地存储；刷新即恢复预置数据。</li>
+          <li>答案键只在教师端界面与教师主动导出的 CSV 中出现；归档包不含答案键字段。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= A1 ================= -->
+  <section class="panel" id="panel-a1" role="tabpanel" aria-labelledby="tab-a1" hidden>
+    <div class="section-head">
+      <div>
+        <div class="eyebrow">A1 · 名单健壮性（Should）</div>
+        <h2>名单校验：脏数据不静默进入课堂</h2>
+        <p class="section-desc">预置 5 名虚构学生 + 2 条问题记录 + 1 条空行。修改任意行后点「校验 / 预览」，调用真实 <code>validateRosterRows</code>：重复学号与空行跳过并高亮；非法学号、专业缺失只提示、不丢弃。</p>
+        <div class="chips"><span class="chip chip-blue">FR-01 / FR-12</span><span class="chip chip-green">TC-05 / TC-06</span><span class="chip chip-gray">UC-01 / UC-02</span><span class="chip chip-amber">全部虚构</span></div>
+      </div>
+      <div class="api-note"><code>Core.validateRosterRows(rows, mapping, {hasHeader:true, startRow:2})</code></div>
+    </div>
+
+    <div class="a1-grid">
+      <div class="card">
+        <div class="card-head"><h3>虚构名单（可编辑 CSV）</h3><span class="pill pill-gray">首行 = 表头</span></div>
+        <label class="field-label" for="a1Text">名单内容 · 6 列：序号, 学号, 姓名, 专业, 状态, 备注</label>
+        <textarea id="a1Text" class="csv-editor" rows="11" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off" aria-describedby="a1EditorHint"></textarea>
+        <p class="hint" id="a1EditorHint">预置 8 条数据：序号 6 的学号与序号 1 重复；序号 7 的学号只有 7 位且专业为空；最后一条是空行。表格“行号”按表格计（表头 = 第 1 行，数据从第 2 行开始）。</p>
+        <div class="btn-row">
+          <button class="btn btn-primary" id="a1Validate" type="button" data-core-action>校验 / 预览</button>
+          <button class="btn btn-ghost" id="a1Reset" type="button" data-core-action>恢复预置名单</button>
+        </div>
+        <p class="dirty-hint" id="a1Dirty" hidden>内容已修改：下方仍是上次校验结果，点击「校验 / 预览」重新计算。</p>
+        <div class="rulebox">
+          <div class="rulebox-title">校验规则（由 classflow-core.js 实现）</div>
+          <ul>
+            <li>重复学号（已有名单或本批首见）→ 跳过并高亮</li>
+            <li>学号与姓名都为空 → 空行跳过</li>
+            <li>学号非 8–12 位数字 → 行号提示，<b>不跳过</b>，需人工核对</li>
+            <li>专业为空 → 填「未填写」并标注</li>
+          </ul>
+          <p class="rulebox-note">当前为替换模式（existingIds=[]）；追加模式由调用方传入已有学号，自动化测试覆盖。成功行数 = importable，跳过行数 = duplicate + empty。</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="a1-summary" id="a1Summary" role="status" aria-live="polite">正在校验…</div>
+        <p class="scroll-hint">← 左右滑动查看完整表格 →</p>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="A1 校验结果表格，可横向滚动">
+          <table class="data-table a1-table" aria-describedby="a1TableNote">
+            <caption id="a1Caption" class="sr-only">A1 名单校验结果</caption>
+            <thead>
+              <tr><th scope="col">行号</th><th scope="col">学号</th><th scope="col">姓名</th><th scope="col">专业</th><th scope="col">状态</th><th scope="col">校验结果</th></tr>
+            </thead>
+            <tbody id="a1Body"><tr><td colspan="6" class="empty-cell">正在调用真实核心校验…</td></tr></tbody>
+          </table>
+        </div>
+        <p class="table-note" id="a1TableNote">行号从表格第 1 行（表头）起算；徽标与高亮来自 <code>validateRosterRows</code> 的 <code>flags / messages</code>。非法学号行在汇总中计入“成功”，但会标红提示，导入时需人工核对。</p>
+        <div class="warn-box" id="a1Warnings" hidden>
+          <div class="warn-title">提示明细 <span id="a1WarnCount"></span></div>
+          <ul id="a1WarnList"></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= A4 ================= -->
+  <section class="panel" id="panel-a4" role="tabpanel" aria-labelledby="tab-a4" hidden>
+    <div class="section-head">
+      <div>
+        <div class="eyebrow">A4 · 答题统计增强（Must）</div>
+        <h2>答题统计：口径写在页面上，答案键只留在教师端</h2>
+        <p class="section-desc">样本 11 条答卷 = 10 有效 + 1 无效（choice=9 越界）；正确项 A（索引 0）→ A = 6/10 = 60%。可切换空状态，并真实导出教师端 CSV。</p>
+        <div class="chips"><span class="chip chip-blue">FR-07 / FR-08</span><span class="chip chip-green">TC-07 / 08 / 09 / 15</span><span class="chip chip-gray">UC-13 / UC-14</span><span class="chip chip-violet">答案键仅教师端</span></div>
+      </div>
+      <div class="api-note"><code>Core.computeStats(answers, 0, 4)</code> · <code>Core.statsToCsv("7", stats)</code></div>
+    </div>
+
+    <div class="toolbar">
+      <div class="seg" role="group" aria-label="统计状态切换">
+        <button class="seg-btn" id="a4ModePop" type="button" aria-pressed="true" data-core-action>有作答（11 条）</button>
+        <button class="seg-btn" id="a4ModeEmpty" type="button" aria-pressed="false" data-core-action>空状态</button>
+      </div>
+      <div class="toolbar-right">
+        <span class="pill pill-amber" id="a4KeyPill">教师端 · 答案键 A（索引 0）</span>
+        <button class="btn btn-primary" id="a4Export" type="button" data-core-action><span aria-hidden="true">⤓</span> 导出统计 CSV（教师端）</button>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi"><div class="kpi-label">答卷总数</div><div class="kpi-num" id="a4Total">—</div><div class="kpi-sub" id="a4TotalSub">—</div></div>
+      <div class="kpi kpi-ok"><div class="kpi-label">有效作答</div><div class="kpi-num" id="a4Valid">—</div><div class="kpi-sub">choice ∈ [0,3] 的整数</div></div>
+      <div class="kpi kpi-warn"><div class="kpi-label">无效答卷</div><div class="kpi-num" id="a4Invalid">—</div><div class="kpi-sub">单独计数，不计入分母</div></div>
+      <div class="kpi kpi-brand"><div class="kpi-label">正确率</div><div class="kpi-num" id="a4Rate">—</div><div class="kpi-sub" id="a4RateSub">—</div></div>
+    </div>
+
+    <div class="a4-grid">
+      <div class="card">
+        <div class="card-head"><h3 id="a4QTitle">第 7 题 · 单选（4 选项）</h3><span class="pill pill-gray" id="a4StatePill">有作答</span></div>
+        <p class="qstem" id="a4Stem">—</p>
+        <div id="a4Dist" class="dist"></div>
+        <div id="a4Empty" class="empty-state" hidden>
+          <div class="empty-ico" aria-hidden="true">▤</div>
+          <div class="empty-title">还没有人作答</div>
+          <p>空状态由 <code>computeStats([], 0, 4)</code> 计算：total=0、validCount=0、correctRate=null；不显示误导性的 0% 正确率。CSV 仍可导出，并带「无作答」标记（TC-08）。</p>
+        </div>
+        <p class="invalid-note" id="a4InvalidNote" hidden></p>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>统计口径与答案键边界</h3><span class="pill pill-green" id="a4EmptyPill" hidden>空状态</span></div>
+        <div class="scope-box">
+          <div class="scope-label">口径（scopeNote，界面与 CSV 同步）</div>
+          <div class="scope-text" id="a4Scope">—</div>
+          <div class="formula" id="a4Formula">—</div>
+        </div>
+        <div class="boundary">
+          <div class="boundary-title">答案键在哪里出现？</div>
+          <ul class="boundary-list">
+            <li class="show"><span>教师端统计界面（本页）</span><b id="a4BoundaryTeacher">显示正确项 A</b></li>
+            <li class="show"><span>教师主动导出的 statsToCsv</span><b id="a4BoundaryCsv">正确项行带正确率</b></li>
+            <li class="hide"><span>归档 questions.json</span><b>无 answer_index / explanation</b></li>
+            <li class="hide"><span>归档 stats.json</span><b>无 answerIndex</b></li>
+            <li class="hide"><span>归档 stats.csv</span><b>不标正确项；仅「合计」行</b></li>
+          </ul>
+        </div>
+        <details class="csv-details" id="a4CsvDetails">
+          <summary>查看教师端 CSV 内容（statsToCsv 真实输出，含正确项行）</summary>
+          <pre class="code-block" id="a4CsvPreview" tabindex="0" aria-label="教师端统计 CSV 内容"></pre>
+        </details>
+        <p class="hint">答案键不可用（null/空）时正确率显示 N/A，而不是被误算成 A —— 已修复缺陷 D-BUG-01，并有自动化断言。真实系统中答案键缓存在教师浏览器内存 <code>state.live.answerKeys[qid]</code>，换设备/刷新后可能缺失。</p>
+      </div>
+    </div>
+    <p class="status-line" id="a4Status" role="status" aria-live="polite" hidden></p>
+  </section>
+
+  <!-- ================= A5 ================= -->
+  <section class="panel" id="panel-a5" role="tabpanel" aria-labelledby="tab-a5" hidden>
+    <div class="section-head">
+      <div>
+        <div class="eyebrow">A5 · 课堂档案包（Must）</div>
+        <h2>9 个文件，一节课的完整过程数据</h2>
+        <p class="section-desc">调用真实 <code>buildArchive()</code> 生成：manifest + 名单 / 考勤 / 弹幕 / 题目 / 答卷 / 统计；目录规范、答案键隔离、隐私自检全部来自核心。A5 固定使用 fixture（5 名学生、11 条答卷），不受 A1 编辑区影响，便于与样本目录核对。</p>
+        <div class="chips"><span class="chip chip-blue">FR-03 / 04 / 06</span><span class="chip chip-green">TC-01 / 03 / 04 / 14</span><span class="chip chip-gray">UC-04 / UC-15</span><span class="chip chip-violet">教师手动 Git 提交</span></div>
+      </div>
+      <div class="api-note"><code>Core.buildArchive(input)</code> · <code>Core.privacyCheck(pack, names, ids, [probe])</code></div>
+    </div>
+
+    <div class="path-bar">
+      <div class="path-left">
+        <span class="path-label">归档目录</span>
+        <code id="a5Path">data/classflow/demo-isad/demo-001/</code>
+      </div>
+      <div class="path-meta">
+        <span class="pill pill-gray" id="a5FileCount">9 个文件</span>
+        <button class="btn btn-primary btn-sm" id="a5DownloadAll" type="button" data-core-action><span aria-hidden="true">⤓</span> 下载全部 9 个文件</button>
+      </div>
+    </div>
+    <p class="path-hint">本页固定 <code>generated_at = 2026-12-18T10:05:00.000Z</code>（fixture 时间）以便与样本逐文件核对；实际课堂由导出时刻写入。课堂盐只参与哈希，不写入档案包。</p>
+    <p class="status-line" id="a5Status" role="status" aria-live="polite" hidden></p>
+
+    <div class="a5-grid">
+      <div>
+        <div class="card">
+          <div class="card-head"><h3>文件列表（9）</h3><span class="hint" style="margin:0">点「查看」核对内容；点「下载」保存单个文件</span></div>
+          <ul class="file-grid" id="a5Files" aria-label="档案包文件列表"><li class="file-item">正在生成档案包…</li></ul>
+          <p class="hint">下载的文件名就是上面的文件名；CSV 为 UTF-8 无 BOM（与核心和样本字节一致），用 Excel 打开中文若乱码，请用“数据 → 从文本/CSV”导入并选 UTF-8。</p>
+        </div>
+        <div class="card checks-card">
+          <div class="card-head"><h3>归档核对（从真实生成内容校验）</h3><span class="pill pill-green" id="a5ChecksPill">—</span></div>
+          <ul class="checks" id="a5Checks"><li class="check-item">正在核对…</li></ul>
+        </div>
+      </div>
+
+      <aside class="a5-aside">
+        <div class="card privacy-card" id="privacyCard">
+          <div class="card-head"><h3>隐私自检</h3><span class="pill" id="a5PrivacyPill">—</span></div>
+          <div class="privacy-result" id="a5PrivacyResult" role="status" aria-live="polite">正在调用 privacyCheck…</div>
+          <ul class="privacy-list" id="a5PrivacyList"></ul>
+          <p class="hint">传入：真实姓名 5 项、学号 5 项、虚构敏感串探针 1 项；另由核心做 PAT 正则扫描。真实教师口令在运行时由 cloud config 传入，本页不写死、不出现；真实名单/口令/PAT 均不进入本页。</p>
+          <div class="tamper-row">
+            <button class="btn btn-ghost btn-sm" id="a5Tamper" type="button" data-core-action aria-pressed="false">反例：注入明文姓名（仅内存）</button>
+          </div>
+          <p class="hint" id="a5TamperHint">仅用于验证自检会真实拦截：向内存副本追加一条明文姓名，不修改真实档案包、不写入下载。自检未通过时下载会被中止（对齐 <code>classflow.js:exportArchive</code> 的 gate）。</p>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>入仓方式</h3><span class="pill pill-amber">手动 Git</span></div>
+          <div class="git-note" style="margin-top:0"><b>本页只生成并下载，不写仓库、不连 GitHub。</b>课后把 9 个文件放到 <code>data/classflow/demo-isad/demo-001/</code>，按 <code>07-部署交付.md</code> 与 <code>05-实施成果/README.md</code> 手动 Git 提交；冲突时先读版本号、不静默覆盖。浏览器自动提交仍为 Could，不宣称已实现。</div>
+          <p class="hint">同一课堂再次导出沿用同一课堂盐，保证学号/昵称哈希稳定；盐保存在教师本机，不随档案下载、不进仓库，manifest 声明 <code>salt_in_repo=false</code>、<code>answer_key=excluded_from_archive</code>。</p>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ================= 证据与边界 ================= -->
+  <section class="panel" id="panel-evidence" role="tabpanel" aria-labelledby="tab-evidence" hidden>
+    <div class="section-head">
+      <div>
+        <div class="eyebrow">证据与边界 · 收尾 60 秒</div>
+        <h2>把“已做到”“边界”“未做”分开说清楚</h2>
+        <p class="section-desc">7:00–8:00 收尾：73 条断言、A2 的自动覆盖边界、A3/FNV/未写生产等残余风险、D8 声明与现场记录。以下内容与 <code>10-课堂演示指南.md</code> 的 Q&amp;A 一致。</p>
+        <div class="chips"><span class="chip chip-green">tests: 73 PASS</span><span class="chip chip-blue">A2 自动覆盖边界</span><span class="chip chip-amber">A3 未实施</span><span class="chip chip-violet">D8 · 诚实声明</span></div>
+      </div>
+      <div class="api-note"><code>node tests/run-tests.js</code> → PASS=73 FAIL=0 TOTAL=73</div>
+    </div>
+
+    <div class="evidence-grid">
+      <article class="card evidence-card">
+        <div class="card-head"><h3>A2 · 云端互动可靠性（Should）</h3><span class="pill pill-amber">非真实断网 · 不连云端</span></div>
+        <p>本演示台<b>不连接云端、不模拟真实断网</b>，避免把“模拟结果”说成“真实测试”。A2 的证据来自代码与自动化测试，边界如下：</p>
+        <ul>
+          <li><b>自动化断言已覆盖</b>（<code>tests/run-tests.js</code> A2 段）：连续失败 3 次停止空转并派发 <code>classflow:degraded</code>；慢请求期间不并发叠加；<code>stop()</code> 幂等；失败后成功可清零、不误触发降级。</li>
+          <li><b>代码已实现、待现场/代码审阅</b>：窗口可见时按游标补拉（<code>classflow.js:bindVisibilityOnce</code>）、显式 <code>seen</code> 集合去重（<code>startLiveSync</code>）；对应 TC-12 的浏览器现场部分。</li>
+          <li><b>不声称</b>：不把“可见补拉 / 去重”说成自动化已覆盖，也不在演示台伪造断网结果。</li>
+        </ul>
+      </article>
+
+      <article class="card evidence-card">
+        <div class="card-head"><h3>可复核的命令与结果</h3><span class="pill pill-green">2026-12-18 实跑</span></div>
+        <pre class="code-block">cd 05-实施成果
+node --check classflow.js            <span class="c"># OK</span>
+node --check classflow-cloud.js      <span class="c"># OK</span>
+node --check classflow-core.js       <span class="c"># OK</span>
+node tests/run-tests.js              <span class="c"># PASS=73 FAIL=0 TOTAL=73</span></pre>
+        <p>73 条断言覆盖：A1 校验/性能、A4 统计/CSV/空状态、A5 9 文件/脱敏/答案键隔离/样本与磁盘一致性、浏览器内联核心一致性、A2 降级/防重叠/stop 幂等、schema，以及 <code>guessMapping</code> / <code>rosterJson</code> / JSON 名单导入 3 条回归。运行环境：Node v24.22.3（本机）。</p>
+        <p class="hint">如重跑数字不同，以当时实际输出为准并如实记录；本文档不把未跑过的数字写成通过。</p>
+      </article>
+
+      <article class="card evidence-card">
+        <div class="card-head"><h3>一致性与交付物关系</h3><span class="pill pill-blue">09 视觉稿 · 10 演示台 · 11 可选</span></div>
+        <ul>
+          <li><b>样本</b>：<code>05-实施成果/data/classflow/demo-isad/demo-001/</code> 9 文件；<code>stats.json</code> 有效 10 / 无效 1 / 正确率 60；<code>answers.csv</code> 11 行；无 <code>answer_index</code> / <code>answerIndex</code> / 真实 PII。</li>
+          <li><b>本页 A5</b>：输入与 <code>tests/demo-fixture.js</code> 相同、<code>generated_at</code> 固定；本次 Edge 实测 9 文件与样本逐文件一致（见 <code>10-课堂演示指南.md</code> 的验证记录与 <code>演示截图/</code>）。</li>
+          <li><b>09 网页设计原型</b>：界面视觉稿，单文件内嵌同一版核心源码；完整校验高亮、空状态、隐私自检与下载演示以本页 10 为准。</li>
+          <li><b>11 真实代码演示台</b>（若已随包提供）：查看真实 <code>classflow.js</code> / <code>classflow-cloud.js</code> 接入与本地假 SDK；本页 10 不依赖 11。</li>
+          <li><b>截图</b>：<code>演示截图/</code> 下均为本机 Edge 真实渲染，不修图、不拼接、不伪造。</li>
+        </ul>
+      </article>
+
+      <article class="card evidence-card">
+        <div class="card-head"><h3>边界、残余风险与 D8</h3><span class="pill pill-amber">不夸大</span></div>
+        <div class="boundary-mini">
+          <div class="warn2"><b>A3 不实施</b>：纯前端无法满足“凭据不出现在源码/控制台”；方案（口令哈希+服务端校验 / 一次性课堂码 / 登录令牌）与威胁模型见 <code>04</code> §6.2。残余风险：教师角色仅演示区分，生产需服务端鉴权（FR-11 / TC-11）。</div>
+          <div class="warn2"><b>FNV-1a 32 位</b>是带盐“脱敏标识”，不是密码学摘要：同盐可关联、32 位存在碰撞可能；如需更强可在一处替换 SHA-256 并同步测试（<code>04</code> §3.2）。</div>
+          <div class="warn2"><b>答案键边界</b>：归档不写 <code>answer_index</code> / <code>answerIndex</code>；但单题聚合正确率可能与某选项占比一致，存在推断可能。本版定位为课后教学归档，不是对学生的实时保密。</div>
+          <div class="good"><b>未做 / 未写</b>：未写生产云端、未用真实 PII、未泄露 PAT/口令；未做真实仓库提交与冲突、真实断网/可见补拉/去重浏览器现场、生产列级权限验证（对应 TC-04/12/14/16 的现场部分，<code>06</code> 如实标注）。</div>
+          <div class="good"><b>D8</b>：<code>08-AI交互过程证明.md</code> 记录 AI 辅助、人机分工、采纳/弃用与核验；原始对话附件由本人导出补入，不伪造截图/记录。</div>
+        </div>
+        <p class="hint">现场结束后：把时间 / 地点 / 验证人 / 功能 / 结果 / 提问答复填入 <code>07-部署交付.md</code> §1.4（模板见 <code>10-课堂演示指南.md</code>），再按 <code>提交Issue正文.md</code> 提交 Issue；未完成现场演示与验证不提交。</p>
+      </article>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-main">本地演示台 · 全部虚构数据 · 不连接云端 · 不写仓库 · 不包含真实 PII/PAT/口令</div>
+    <div>真实核心：<code>05-实施成果/classflow-core.js</code>（<code>window.ClassFlowCore</code>）· 数据同源：<code>05-实施成果/tests/demo-fixture.js</code> · 样本：<code>05-实施成果/data/classflow/demo-isad/demo-001/</code> · 现场流程：<code>10-课堂演示指南.md</code> · 界面视觉稿：<code>09-网页设计原型.html</code></div>
+  </div>
+</footer>
+
+<dialog id="fileDialog" class="file-dialog" aria-labelledby="fileDialogTitle">
+  <div class="dialog-head">
+    <div>
+      <div class="eyebrow">档案包文件预览</div>
+      <h2 id="fileDialogTitle">—</h2>
+      <div class="dialog-meta" id="fileDialogMeta"></div>
+    </div>
+    <button class="icon-btn" type="button" id="fileDialogClose" aria-label="关闭文件预览">×</button>
+  </div>
+  <div class="dialog-body">
+    <div class="file-note" id="fileDialogNote"></div>
+    <pre class="file-content" id="fileDialogPre" tabindex="0" aria-label="档案包文件内容"></pre>
+  </div>
+  <div class="dialog-foot">
+    <span class="path" id="fileDialogPath"></span>
+    <div class="btn-row">
+      <button class="btn btn-ghost" type="button" id="fileDialogClose2">关闭</button>
+      <button class="btn btn-primary" type="button" id="fileDialogDownload" data-core-action>下载此文件</button>
+    </div>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="05-实施成果/classflow-core.js"></script>
+<script>
+(function(){
+  "use strict";
+
+  /* =========================================================
+     0. 真实核心检查：只用 window.ClassFlowCore，不复制计算逻辑
+     ========================================================= */
+  var REQUIRED_APIS = ["validateRosterRows","computeStats","statsToCsv","archiveStatsCsv","buildArchive","privacyCheck","utf8Length"];
+  var Core = window.ClassFlowCore;
+  var coreReady = !!(Core && REQUIRED_APIS.every(function(k){ return typeof Core[k] === "function"; }));
+
+  /* =========================================================
+     1. 虚构数据：与 05-实施成果/tests/demo-fixture.js 同源
+        正确项 A（索引 0）；11 答卷 = 10 有效 + 1 无效；A=6/10=60%
+     ========================================================= */
+  var DEMO = {
+    meta: {
+      courseId: "demo-isad",
+      sessionId: "demo-001",
+      salt: "demo-isad-2026-salt",
+      generatedAt: "2026-12-18T10:05:00.000Z"
+    },
+    roster: [
+      { "序号":"1", "学号":"2026000001", "姓名":"虚构学生甲", "专业":"信息管理与信息系统", "状态":"正常", "备注":"" },
+      { "序号":"2", "学号":"2026000002", "姓名":"虚构学生乙", "专业":"信息管理与信息系统", "状态":"正常", "备注":"" },
+      { "序号":"3", "学号":"2026000003", "姓名":"虚构学生丙", "专业":"电子商务", "状态":"请假", "备注":"病假" },
+      { "序号":"4", "学号":"2026000004", "姓名":"虚构学生丁", "专业":"电子商务", "状态":"正常", "备注":"" },
+      { "序号":"5", "学号":"2026000005", "姓名":"虚构学生戊", "专业":"计算机科学与技术", "状态":"正常", "备注":"" }
+    ],
+    answers: [
+      { "id":1, "question_id":7, "display_name":"虚构同学1", "choice":0, "created_at":"2026-12-18T10:00:01.000Z" },
+      { "id":2, "question_id":7, "display_name":"虚构同学2", "choice":0, "created_at":"2026-12-18T10:00:02.000Z" },
+      { "id":3, "question_id":7, "display_name":"虚构同学3", "choice":1, "created_at":"2026-12-18T10:00:03.000Z" },
+      { "id":4, "question_id":7, "display_name":"虚构同学4", "choice":0, "created_at":"2026-12-18T10:00:04.000Z" },
+      { "id":5, "question_id":7, "display_name":"虚构同学5", "choice":2, "created_at":"2026-12-18T10:00:05.000Z" },
+      { "id":6, "question_id":7, "display_name":"虚构同学6", "choice":0, "created_at":"2026-12-18T10:00:06.000Z" },
+      { "id":7, "question_id":7, "display_name":"虚构同学7", "choice":1, "created_at":"2026-12-18T10:00:07.000Z" },
+      { "id":8, "question_id":7, "display_name":"虚构同学8", "choice":3, "created_at":"2026-12-18T10:00:08.000Z" },
+      { "id":9, "question_id":7, "display_name":"虚构同学9", "choice":0, "created_at":"2026-12-18T10:00:09.000Z" },
+      { "id":10, "question_id":7, "display_name":"虚构同学10", "choice":0, "created_at":"2026-12-18T10:00:10.000Z" },
+      { "id":11, "question_id":7, "display_name":"异常答卷", "choice":9, "created_at":"2026-12-18T10:00:11.000Z" }
+    ],
+    danmaku: [
+      { "id":1, "room":"demo", "nickname":"虚构同学1", "content":"老师，这道题是单选吗？", "visible":true, "created_at":"2026-12-18T10:00:20.000Z" },
+      { "id":2, "room":"demo", "nickname":"虚构同学2", "content":"选 A 吧", "visible":true, "created_at":"2026-12-18T10:00:25.000Z" },
+      { "id":3, "room":"demo", "nickname":"虚构同学3", "content":"收到，谢谢", "visible":false, "created_at":"2026-12-18T10:00:30.000Z" }
+    ],
+    questions: [
+      {
+        "id":7, "room":"demo",
+        "stem":"在信息系统开发方法中，强调“自顶向下规划、自底向上实施”的是哪一种？",
+        "options":"[\"结构化方法\",\"面向对象方法\",\"原型法\",\"敏捷方法\"]",
+        "answer_index":0,
+        "explanation":"A：结构化方法强调自顶向下规划、自底向上实施。",
+        "published":true,
+        "created_at":"2026-12-18T09:59:00.000Z"
+      }
+    ],
+    sensitiveProbe: "DEMO-SENSITIVE-PROBE-2026"
+  };
+  var Q = DEMO.questions[0];
+  var QID = String(Q.id);
+  var ANSWER_INDEX = Q.answer_index;
+  var OPTIONS = (function(){ try { var o = JSON.parse(Q.options); return Array.isArray(o) ? o : []; } catch(e){ return []; } })();
+  var REAL_NAMES = DEMO.roster.map(function(s){ return s["姓名"]; });
+  var REAL_IDS = DEMO.roster.map(function(s){ return s["学号"]; });
+
+  var A1_MAP = { "序号":0, "学号":1, "姓名":2, "专业":3, "状态":4, "备注":5 };
+  var A1_HEADER = "序号,学号,姓名,专业,状态,备注";
+  var A1_EXTRA_ROWS = [
+    ["6","2026000001","虚构学生己","信息管理与信息系统","正常",""],
+    ["7","2026000","虚构学生庚","","正常",""],
+    ["","","","","",""]
+  ];
+  var A1_DEFAULT_ROWS = DEMO.roster.map(function(s){ return [s["序号"],s["学号"],s["姓名"],s["专业"],s["状态"],s["备注"]]; }).concat(A1_EXTRA_ROWS);
+  var A1_DEFAULT_TEXT = A1_HEADER + "\n" + A1_DEFAULT_ROWS.map(function(r){ return r.join(","); }).join("\n");
+
+  var FILE_ORDER = ["manifest.json","roster.json","roster.csv","attendance.csv","danmaku.csv","questions.json","answers.csv","stats.json","stats.csv"];
+  var FILE_META = {
+    "manifest.json": { type:"JSON", kind:"清单" },
+    "roster.json": { type:"JSON", kind:"名单" },
+    "roster.csv": { type:"CSV", kind:"名单" },
+    "attendance.csv": { type:"CSV", kind:"考勤" },
+    "danmaku.csv": { type:"CSV", kind:"弹幕" },
+    "questions.json": { type:"JSON", kind:"题目" },
+    "answers.csv": { type:"CSV", kind:"答卷" },
+    "stats.json": { type:"JSON", kind:"统计" },
+    "stats.csv": { type:"CSV", kind:"统计" }
+  };
+
+  /* =========================================================
+     2. 通用工具
+     ========================================================= */
+  function byId(id){ return document.getElementById(id); }
+  function esc(v){
+    return String(v == null ? "" : v).replace(/[&<>"']/g, function(c){
+      return { "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c];
+    });
+  }
+  var toastTimer = null;
+  function toast(msg){
+    var t = byId("toast");
+    if(!t) return;
+    t.textContent = msg;
+    t.classList.add("show");
+    if(toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ t.classList.remove("show"); }, 2600);
+  }
+  function setStatus(el, msg, kind){
+    if(!el) return;
+    el.textContent = msg || "";
+    el.className = "status-line" + (kind ? " is-" + kind : "");
+    el.hidden = !msg;
+  }
+  function downloadText(filename, text, mime){
+    try {
+      var blob = new Blob([text], { type: (mime || "text/plain") + ";charset=utf-8" });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.style.display = "none";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function(){ URL.revokeObjectURL(url); }, 2500);
+      return true;
+    } catch(e){
+      return false;
+    }
+  }
+  function bytesOf(text){ return Core.utf8Length(text); }
+
+  /* =========================================================
+     3. 标签页与深链（?view=a1|a4|a5|empty|privacy|evidence|overview）
+     ========================================================= */
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
+  var tabPanels = tabs.map(function(t){ return byId(t.getAttribute("aria-controls")); });
+  var currentView = "overview";
+
+  function activateTab(view, opts){
+    opts = opts || {};
+    var idx = 0;
+    for(var i = 0; i < tabs.length; i++){ if(tabs[i].getAttribute("data-view") === view){ idx = i; break; } }
+    currentView = tabs[idx].getAttribute("data-view");
+    for(var j = 0; j < tabs.length; j++){
+      var on = j === idx;
+      tabs[j].setAttribute("aria-selected", on ? "true" : "false");
+      tabs[j].tabIndex = on ? 0 : -1;
+      if(tabPanels[j]) tabPanels[j].hidden = !on;
+    }
+    document.documentElement.setAttribute("data-view", currentView);
+    try { tabs[idx].scrollIntoView({ block:"nearest", inline:"nearest" }); } catch(e){}
+    if(opts.focus) tabs[idx].focus();
+    if(opts.scroll !== false){
+      try { window.scrollTo({ top:0, left:0, behavior:"auto" }); } catch(e){ window.scrollTo(0, 0); }
+    }
+  }
+
+  function goView(view, opts){
+    opts = opts || {};
+    if(view === "a4"){
+      a4Empty = false;
+      if(coreReady) renderA4("已切换到有作答（11 条答卷）：有效 10 / 无效 1，正确项 A，正确率 60.0%。");
+    }
+    if(view === "overview"){
+      // 不改动状态；仅切换
+    }
+    activateTab(view, { focus: !!opts.focus, scroll: opts.scroll !== false });
+  }
+
+  function wireTabs(){
+    tabs.forEach(function(t){
+      t.addEventListener("click", function(){
+        goView(t.getAttribute("data-view"), { focus:false });
+      });
+      t.addEventListener("keydown", function(e){
+        var idx = tabs.indexOf(t), next = -1, n = tabs.length;
+        if(e.key === "ArrowRight") next = (idx + 1) % n;
+        else if(e.key === "ArrowLeft") next = (idx - 1 + n) % n;
+        else if(e.key === "Home") next = 0;
+        else if(e.key === "End") next = n - 1;
+        if(next >= 0){
+          e.preventDefault();
+          goView(tabs[next].getAttribute("data-view"), { focus:true });
+        }
+      });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-goto]"), function(btn){
+      btn.addEventListener("click", function(){
+        goView(btn.getAttribute("data-goto"), { focus:false, scroll:true });
+      });
+    });
+  }
+
+  function initViewFromUrl(){
+    var v = "";
+    try {
+      var params = new URLSearchParams(window.location.search);
+      v = params.get("view") || "";
+    } catch(e){}
+    if(!v){ v = String(window.location.hash || "").replace(/^#/, ""); }
+    v = String(v || "").trim().toLowerCase();
+    if(v === "empty"){
+      a4Empty = true;
+      if(coreReady) renderA4("空状态：computeStats([], 0, 4) → total=0、validCount=0、correctRate=null；CSV 仍可导出并带「无作答」标记。");
+      activateTab("a4", { focus:false, scroll:true });
+      return;
+    }
+    if(v === "privacy"){
+      activateTab("a5", { focus:false, scroll:true });
+      setTimeout(function(){
+        var card = byId("privacyCard");
+        if(card && card.scrollIntoView) card.scrollIntoView({ block:"center" });
+      }, 90);
+      return;
+    }
+    var known = tabs.some(function(t){ return t.getAttribute("data-view") === v; });
+    if(!known) v = "overview";
+    if(v === "a4" && coreReady){ a4Empty = false; renderA4("当前样本：11 条答卷 → 有效 10 / 无效 1；正确项 A；正确率 60.0%。"); }
+    activateTab(v, { focus:false, scroll:true });
+  }
+
+  /* =========================================================
+     4. 核心加载状态
+     ========================================================= */
+  function setCoreBadge(ok){
+    var box = byId("coreStatus"), tx = byId("coreStatusText");
+    if(!box || !tx) return;
+    box.classList.remove("ok","err");
+    if(ok){
+      box.classList.add("ok");
+      tx.textContent = "核心已加载 · ClassFlowCore";
+      box.title = "05-实施成果/classflow-core.js 已加载，A1/A4/A5 直接调用真实核心";
+      document.documentElement.setAttribute("data-core-loaded","true");
+    } else {
+      box.classList.add("err");
+      tx.textContent = "核心未加载";
+      box.title = "请检查 05-实施成果/classflow-core.js 与 10 的相对位置";
+      document.documentElement.setAttribute("data-core-loaded","false");
+    }
+  }
+  function handleCoreMissing(){
+    setCoreBadge(false);
+    var banner = byId("coreError");
+    if(banner) banner.hidden = false;
+    Array.prototype.forEach.call(document.querySelectorAll("[data-core-action]"), function(b){ b.disabled = true; });
+    var ta = byId("a1Text"); if(ta) ta.disabled = true;
+    var sum = byId("a1Summary"); if(sum) sum.textContent = "核心未加载，无法校验";
+    var body = byId("a1Body"); if(body) body.innerHTML = '<tr><td colspan="6" class="empty-cell">核心脚本未加载：无法调用真实 validateRosterRows。</td></tr>';
+    var files = byId("a5Files"); if(files) files.innerHTML = '<li class="file-item">核心未加载，无法生成档案包。</li>';
+    var checks = byId("a5Checks"); if(checks) checks.innerHTML = '<li class="check-item fail">核心未加载，无法核对。</li>';
+    var priv = byId("a5PrivacyResult"); if(priv) priv.textContent = "核心未加载，无法执行隐私自检";
+    var dist = byId("a4Dist"); if(dist) dist.innerHTML = '<p class="hint">核心未加载，无法计算统计。请确认 05-实施成果/classflow-core.js 与 10 位于同一 submission 目录。</p>';
+    var scope = byId("a4Scope"); if(scope) scope.textContent = "核心未加载";
+    var rate = byId("a4Rate"); if(rate) rate.textContent = "—";
+    toast("真实核心未加载：请查看页面顶部提示；不要只拷走 10 一个文件");
+  }
+
+  /* =========================================================
+     5. A1 名单校验
+     ========================================================= */
+  var a1Text = byId("a1Text");
+  var a1Result = null;
+  var a1LastValidated = null;
+
+  function parseCsvLine(line){
+    var out = [], cur = "", inQ = false;
+    for(var i = 0; i < line.length; i++){
+      var ch = line.charAt(i);
+      if(inQ){
+        if(ch === '"'){
+          if(line.charAt(i + 1) === '"'){ cur += '"'; i++; }
+          else { inQ = false; }
+        } else { cur += ch; }
+      } else if(ch === '"'){
+        inQ = true;
+      } else if(ch === ","){
+        out.push(cur); cur = "";
+      } else {
+        cur += ch;
+      }
+    }
+    out.push(cur);
+    return out;
+  }
+  function parseRosterCsv(text){
+    var lines = String(text == null ? "" : text).replace(/\r\n?/g, "\n").split("\n");
+    /* 首行固定为表头（与页面说明、mapping 一致），不参与校验。 */
+    return lines.slice(1).map(parseCsvLine);
+  }
+
+  function renderA1(res, rawRows){
+    var s = res.summary;
+    var sum = byId("a1Summary");
+    var chips = [
+      ["总行数", s.total, false],
+      ["重复学号", s.duplicate, s.duplicate === 0],
+      ["非法学号", s.invalidId, s.invalidId === 0],
+      ["专业缺失", s.missingMajor, s.missingMajor === 0],
+      ["空行", s.empty, s.empty === 0]
+    ].map(function(x){
+      return '<span class="sum-chip' + (x[2] ? " zero" : "") + '">' + x[0] + ' <b>' + x[1] + '</b></span>';
+    }).join("");
+    sum.innerHTML =
+      '<div class="sum-main"><span class="sum-ok">成功 <b>' + s.importable + '</b> 行</span>' +
+      '<span class="sum-sep">/</span>' +
+      '<span class="sum-skip">跳过 <b>' + s.skipped + '</b> 行</span></div>' +
+      '<div class="sum-chips">' + chips + '</div>';
+
+    var caption = byId("a1Caption");
+    if(caption) caption.textContent = "A1 名单校验结果：共 " + s.total + " 行，成功 " + s.importable + " 行，跳过 " + s.skipped + " 行";
+
+    var html = res.rows.map(function(r){
+      var cls = "row-ok";
+      if(r.flags.indexOf("duplicate") > -1) cls = "row-dup";
+      else if(r.flags.indexOf("empty") > -1) cls = "row-empty";
+      else if(r.flags.length) cls = "row-warn";
+
+      var badges = [];
+      if(r.skip) badges.push('<span class="badge badge-skip">跳过</span>');
+      else badges.push('<span class="badge badge-ok">成功</span>');
+      if(r.flags.indexOf("duplicate") > -1) badges.push('<span class="badge badge-err">重复学号</span>');
+      if(r.flags.indexOf("invalidId") > -1) badges.push('<span class="badge badge-err">学号格式非法</span>');
+      if(r.flags.indexOf("missingMajor") > -1) badges.push('<span class="badge badge-warn">专业未填写</span>');
+      if(r.flags.indexOf("empty") > -1) badges.push('<span class="badge badge-muted">空行</span>');
+
+      var isDup = r.flags.indexOf("duplicate") > -1;
+      var isWarn = r.flags.length > 0 && !isDup && r.flags.indexOf("empty") === -1;
+      var isInvalid = r.flags.indexOf("invalidId") > -1;
+      var isMissingMajor = r.flags.indexOf("missingMajor") > -1;
+      var isBlank = r.flags.indexOf("empty") > -1;
+
+      function cell(v, extra){
+        var txt = v == null ? "" : String(v);
+        if(!txt) return '<span class="dash">—</span>';
+        return '<span' + (extra ? ' class="' + extra + '"' : '') + '>' + esc(txt) + '</span>';
+      }
+      var majorCell = isBlank ? '<span class="dash">—</span>'
+        : (isMissingMajor ? '<span class="dash" style="color:#b45309">未填写</span>' : cell(r.major));
+      var sub = r.no ? '<span class="row-sub">序号 ' + esc(r.no) + '</span>' : '';
+
+      return '<tr class="' + cls + '" data-row="' + r.tableRow + '"' + (isDup ? ' data-duplicate="true"' : '') + (isWarn ? ' data-warn="true"' : '') + (isBlank ? ' data-empty="true"' : '') + '>' +
+        '<th scope="row">' + r.tableRow + sub + '</th>' +
+        '<td class="mono">' + (isInvalid ? '<span style="color:#b91c1c;font-weight:700">' + esc(r.sid) + '</span>' : cell(r.sid, "mono")) + '</td>' +
+        '<td>' + cell(r.name) + '</td>' +
+        '<td>' + majorCell + '</td>' +
+        '<td>' + cell(r.status) + '</td>' +
+        '<td><div class="badge-cell">' + badges.join("") + '</div></td>' +
+        '</tr>';
+    }).join("");
+
+    if(!res.rows.length){
+      html = '<tr><td colspan="6" class="empty-cell">没有数据行：请在上方粘贴 CSV 名单（首行为表头：序号,学号,姓名,专业,状态,备注）后重新校验。</td></tr>';
+    }
+    byId("a1Body").innerHTML = html;
+
+    var warns = res.rows.filter(function(r){ return r.messages.length; });
+    var msgCount = 0;
+    warns.forEach(function(r){ msgCount += r.messages.length; });
+    var box = byId("a1Warnings");
+    if(warns.length){
+      box.hidden = false;
+      byId("a1WarnCount").textContent = "· " + warns.length + " 行 / " + msgCount + " 条";
+      byId("a1WarnList").innerHTML = warns.map(function(r){
+        return r.messages.map(function(m){ return '<li>' + esc(m) + '</li>'; }).join("");
+      }).join("");
+    } else {
+      box.hidden = true;
+      byId("a1WarnList").innerHTML = "";
+    }
+    a1Result = res;
+  }
+
+  function runA1Validation(){
+    var rows = parseRosterCsv(a1Text.value);
+    var res = Core.validateRosterRows(rows, A1_MAP, { hasHeader:true, startRow:2 });
+    a1LastValidated = a1Text.value;
+    var dirty = byId("a1Dirty");
+    if(dirty) dirty.hidden = true;
+    renderA1(res, rows);
+    return res;
+  }
+  function updateA1Dirty(){
+    var dirty = byId("a1Dirty");
+    if(!dirty) return;
+    dirty.hidden = !(a1LastValidated !== null && a1Text.value !== a1LastValidated);
+  }
+  function wireA1(){
+    a1Text.value = A1_DEFAULT_TEXT;
+    runA1Validation();
+    a1Text.addEventListener("input", updateA1Dirty);
+    a1Text.addEventListener("keydown", function(e){
+      if((e.ctrlKey || e.metaKey) && e.key === "Enter"){
+        e.preventDefault();
+        var res = runA1Validation();
+        toast("校验完成：成功 " + res.summary.importable + " 行 / 跳过 " + res.summary.skipped + " 行");
+      }
+    });
+    byId("a1Validate").addEventListener("click", function(){
+      var res = runA1Validation();
+      toast("校验完成：成功 " + res.summary.importable + " 行 / 跳过 " + res.summary.skipped + " 行");
+    });
+    byId("a1Reset").addEventListener("click", function(){
+      a1Text.value = A1_DEFAULT_TEXT;
+      runA1Validation();
+      toast("已恢复预置虚构名单并重新校验");
+      try { a1Text.focus(); } catch(e){}
+    });
+  }
+
+  /* =========================================================
+     6. A4 答题统计
+     ========================================================= */
+  var a4Empty = false;
+  var currentStats = null;
+  var lastCsv = "";
+
+  function renderA4(statusMsg){
+    var answers = a4Empty ? [] : DEMO.answers;
+    var st = Core.computeStats(answers, ANSWER_INDEX, OPTIONS.length || 4);
+    currentStats = st;
+
+    byId("a4Total").textContent = st.total;
+    byId("a4TotalSub").textContent = st.validCount + " 有效 + " + st.invalidCount + " 无效";
+    byId("a4Valid").textContent = st.validCount;
+    byId("a4Invalid").textContent = st.invalidCount;
+
+    var rateEl = byId("a4Rate");
+    rateEl.textContent = st.correctRate === null ? "N/A" : st.correctRate.toFixed(1) + "%";
+    rateEl.classList.toggle("na", st.correctRate === null);
+    byId("a4RateSub").textContent = st.correctRate === null
+      ? (st.empty ? "空状态：无有效作答" : "答案键不可用")
+      : (st.correctCount + " / " + st.denominator + " 有效作答");
+
+    byId("a4ModePop").setAttribute("aria-pressed", a4Empty ? "false" : "true");
+    byId("a4ModeEmpty").setAttribute("aria-pressed", a4Empty ? "true" : "false");
+    byId("a4StatePill").textContent = st.empty ? "空状态" : "有作答";
+    byId("a4StatePill").className = "pill " + (st.empty ? "pill-amber" : "pill-gray");
+    byId("a4EmptyPill").hidden = !st.empty;
+
+    byId("a4Stem").textContent = Q.stem;
+
+    var dist = byId("a4Dist"), emptyBox = byId("a4Empty"), invalidNote = byId("a4InvalidNote");
+    if(st.empty){
+      dist.hidden = true;
+      dist.innerHTML = "";
+      emptyBox.hidden = false;
+      invalidNote.hidden = true;
+    } else {
+      dist.hidden = false;
+      emptyBox.hidden = true;
+      var rowsHtml = st.labels.map(function(label, i){
+        var text = OPTIONS[i] != null ? OPTIONS[i] : "";
+        var correct = st.answerIndex === i;
+        return '<div class="dist-row' + (correct ? " correct" : "") + '" data-option="' + label + '"' + (correct ? ' data-correct="true"' : '') + '>' +
+          '<div class="dist-opt"><span class="opt-tag" aria-hidden="true">' + label + '</span><span class="opt-text">' + esc(text) + '</span>' + (correct ? '<span class="opt-badge">正确项</span>' : '') + '</div>' +
+          '<div class="dist-bar" aria-hidden="true"><i style="width:' + st.ratios[i] + '%"></i></div>' +
+          '<div class="dist-num"><b>' + st.counts[i] + '</b> 人 · ' + st.ratios[i].toFixed(1) + '%</div>' +
+          '</div>';
+      }).join("");
+      dist.innerHTML = rowsHtml;
+      if(st.invalidCount > 0){
+        invalidNote.hidden = false;
+        invalidNote.innerHTML = '<span class="badge badge-warn">无效答卷 ' + st.invalidCount + ' 份</span> choice=9 越界，已单独计数；不计入占比与正确率分母（有效分母 = ' + st.validCount + '）。';
+      } else {
+        invalidNote.hidden = true;
+      }
+    }
+
+    var keyLabel = st.answerIndex === null ? "答案键不可用" : ("答案键 " + st.labels[st.answerIndex] + "（索引 " + st.answerIndex + "）");
+    byId("a4KeyPill").textContent = "教师端 · " + keyLabel;
+
+    byId("a4Scope").textContent = st.scopeNote;
+    byId("a4Formula").textContent = st.empty
+      ? "正确率 = N/A（无有效作答）；正确率分母 = 有效作答人数 = 0"
+      : "正确率 = 答对 " + st.correctCount + " ÷ 有效作答 " + st.denominator + " = " + st.correctRate.toFixed(1) + "%；占比分母 = " + st.denominator;
+
+    byId("a4BoundaryTeacher").textContent = st.answerIndex === null
+      ? "答案键不可用（N/A）"
+      : ("正确项 " + st.labels[st.answerIndex] + " · 正确率 " + (st.correctRate === null ? "N/A" : st.correctRate.toFixed(1) + "%"));
+    byId("a4BoundaryCsv").textContent = st.empty
+      ? "空状态行：无作答"
+      : ("正确项行：" + st.labels[st.answerIndex] + "," + st.counts[st.answerIndex] + "," + st.ratios[st.answerIndex].toFixed(1) + "," + st.correctRate.toFixed(1));
+
+    var csv = Core.statsToCsv(QID, st);
+    byId("a4CsvPreview").textContent = csv;
+    if(statusMsg) setStatus(byId("a4Status"), statusMsg, "info");
+  }
+
+  function exportA4Csv(){
+    var st = Core.computeStats(a4Empty ? [] : DEMO.answers, ANSWER_INDEX, OPTIONS.length || 4);
+    var csv = Core.statsToCsv(QID, st);
+    lastCsv = csv;
+    var ok = downloadText("stats-q7.csv", csv, "text/csv");
+    if(ok){
+      var msg = a4Empty
+        ? "已下载 stats-q7.csv（空状态：含「无作答」标记；teacher-side 导出）"
+        : "已下载 stats-q7.csv（含正确项 A 行：6 人 / 60.0%；教师端主动导出，不进入归档包）";
+      setStatus(byId("a4Status"), msg, "ok");
+      toast("已下载 stats-q7.csv（由 statsToCsv 真实生成）");
+    } else {
+      setStatus(byId("a4Status"), "下载失败：请检查浏览器下载权限后重试", "err");
+      toast("下载失败：请检查浏览器下载权限");
+    }
+  }
+
+  function wireA4(){
+    byId("a4ModePop").addEventListener("click", function(){
+      a4Empty = false;
+      renderA4("已切换到有作答（11 条答卷）：有效 10 / 无效 1，正确项 A，正确率 60.0%。");
+    });
+    byId("a4ModeEmpty").addEventListener("click", function(){
+      a4Empty = true;
+      renderA4("已切换到空状态：computeStats([], 0, 4) → total=0、validCount=0、correctRate=null；CSV 仍可导出并带「无作答」标记。");
+    });
+    byId("a4Export").addEventListener("click", exportA4Csv);
+    renderA4("当前样本：11 条答卷 → 有效 10 / 无效 1；正确项 A；正确率 60.0%。");
+  }
+
+  /* =========================================================
+     7. A5 课堂档案包 + 隐私自检 + 下载 + 文件查看
+     ========================================================= */
+  var archive = null;
+  var lastPrivacy = null;
+  var privacyTampered = false;
+  var downloadsAllowed = true;
+  var dialogFile = null;
+  var fileDialog = byId("fileDialog");
+
+  function buildDemoPack(){
+    var stats = {};
+    stats[QID] = Core.computeStats(DEMO.answers, ANSWER_INDEX, OPTIONS.length || 4);
+    var input = {
+      courseId: DEMO.meta.courseId,
+      sessionId: DEMO.meta.sessionId,
+      salt: DEMO.meta.salt,
+      generatedAt: DEMO.meta.generatedAt,
+      roster: DEMO.roster,
+      danmaku: DEMO.danmaku,
+      questions: DEMO.questions,
+      answers: DEMO.answers,
+      stats: stats
+    };
+    return Core.buildArchive(input);
+  }
+
+  function fileNote(name){
+    var f = archive ? archive.files : {};
+    var b = archive ? archive.base : "";
+    var ans = f[b + "answers.csv"] || "";
+    var ansRows = ans.trim() ? ans.trim().split(/\r?\n/).length - 1 : 0;
+    switch(name){
+      case "manifest.json": return "清单：schema=classflow-archive/v1；privacy.salt_in_repo=false；privacy.answer_key=excluded_from_archive；file_list 列出其余 8 个文件。";
+      case "roster.json": return "名单快照：学号哈希（8 位十六进制）+ 专业 / 状态 / 备注；无姓名、无明文学号。";
+      case "roster.csv": return "名单 CSV：学号哈希 + 专业 / 状态 / 备注；专业缺失填「未填写」。";
+      case "attendance.csv": return "考勤：学号哈希 + 状态 + 备注（状态来自名单）。";
+      case "danmaku.csv": return "弹幕：昵称 → u_哈希；内容与可见性；无真实昵称。";
+      case "questions.json": return "题目：只保留 id / room / stem / options / published / created_at；不含 answer_index 与 explanation（答案键不入归档）。";
+      case "answers.csv": return "答卷：共 " + ansRows + " 行数据（10 有效 + 1 无效 choice=9）；用户哈希，无真实昵称。";
+      case "stats.json": return "统计聚合：无 answerIndex；保留 correctRate=60、correctCount=6、分母 10 与口径；不能从字段直接读出正确项。";
+      case "stats.csv": return "明细行不标正确项；「合计」行给出正确率 60.0 与有效 / 无效数；无 answerIndex。";
+      default: return "";
+    }
+  }
+
+  function renderA5Files(){
+    var base = archive.base;
+    byId("a5Path").textContent = base;
+    byId("a5FileCount").textContent = FILE_ORDER.length + " 个文件 · 2 类格式";
+    byId("a5Files").innerHTML = FILE_ORDER.map(function(name){
+      var p = base + name;
+      var meta = FILE_META[name] || { type:"", kind:"" };
+      var content = archive.files[p];
+      if(content == null) return "";
+      return '<li class="file-item" data-file="' + esc(name) + '">' +
+        '<div class="file-top"><code class="fname">' + esc(name) + '</code><span class="file-type ft-' + esc(meta.type.toLowerCase()) + '">' + esc(meta.type) + '</span></div>' +
+        '<div class="file-meta"><span>' + esc(meta.kind) + '</span><span>' + bytesOf(content) + ' B</span></div>' +
+        '<div class="file-actions">' +
+          '<button class="btn btn-ghost" type="button" data-file-view="' + esc(name) + '" aria-label="查看 ' + esc(name) + ' 内容">查看</button>' +
+          '<button class="btn btn-ghost" type="button" data-file-download="' + esc(name) + '" aria-label="下载 ' + esc(name) + '">下载</button>' +
+        '</div></li>';
+    }).join("");
+  }
+
+  function renderA5Checks(){
+    var f = archive.files, b = archive.base;
+    var q = f[b + "questions.json"] || "";
+    var stj = f[b + "stats.json"] || "";
+    var sc = f[b + "stats.csv"] || "";
+    var ans = f[b + "answers.csv"] || "";
+    var ansRows = ans.trim() ? ans.trim().split(/\r?\n/).length - 1 : 0;
+    var scLines = sc.split(/\r?\n/);
+    var totalRow = "";
+    for(var i = 0; i < scLines.length; i++){ if(scLines[i].indexOf("#" + QID + ",合计,") === 0){ totalRow = scLines[i]; break; } }
+    var list = [
+      {
+        ok: q.indexOf("answer_index") === -1 && q.indexOf("explanation") === -1 && q.indexOf("stem") > -1,
+        label: "questions.json 无 answer_index / explanation",
+        detail: "保留 stem / options；答案键不进入归档"
+      },
+      {
+        ok: stj.indexOf("answerIndex") === -1 && stj.indexOf("correctRate") > -1,
+        label: "stats.json 无 answerIndex",
+        detail: "保留聚合 correctRate / 分母 / 口径"
+      },
+      {
+        ok: totalRow !== "" && totalRow.indexOf(",60.0,") > -1,
+        label: "stats.csv 含「合计」行（正确率 60.0）",
+        detail: "明细行不标正确项；合计行给出正确率"
+      },
+      {
+        ok: ansRows === 11,
+        label: "answers.csv 11 行数据",
+        detail: "10 有效 + 1 无效（choice=9）；用户哈希，无真实昵称"
+      }
+    ];
+    byId("a5Checks").innerHTML = list.map(function(c){
+      return '<li class="check-item ' + (c.ok ? "ok" : "fail") + '">' +
+        '<span class="check-ico" aria-hidden="true">' + (c.ok ? "✓" : "✗") + '</span>' +
+        '<div><div class="check-label">' + esc(c.label) + '</div><div class="check-detail">' + esc(c.detail) + '</div></div>' +
+        '<span class="badge ' + (c.ok ? "badge-ok" : "badge-err") + '">' + (c.ok ? "通过" : "未通过") + '</span>' +
+        '</li>';
+    }).join("");
+    var pass = list.filter(function(c){ return c.ok; }).length;
+    var pill = byId("a5ChecksPill");
+    pill.textContent = pass + "/" + list.length + " 通过";
+    pill.className = "pill " + (pass === list.length ? "pill-green" : "pill-err");
+  }
+
+  function buildTamperedArchive(){
+    var files = {};
+    Object.keys(archive.files).forEach(function(k){ files[k] = archive.files[k]; });
+    var p = archive.base + "roster.json";
+    files[p] = (files[p] || "") + "\n// 反例注入（仅内存）：虚构学生甲\n";
+    return { files: files, base: archive.base };
+  }
+
+  function runPrivacy(){
+    var src = privacyTampered ? buildTamperedArchive() : archive;
+    var res = Core.privacyCheck(src, REAL_NAMES, REAL_IDS, [DEMO.sensitiveProbe]);
+    lastPrivacy = res;
+    downloadsAllowed = !privacyTampered && res.ok;
+
+    var pill = byId("a5PrivacyPill"), out = byId("a5PrivacyResult"), list = byId("a5PrivacyList");
+    var nameHits = res.hits.filter(function(h){ return h.indexOf("姓名:") === 0; });
+    var idHits = res.hits.filter(function(h){ return h.indexOf("学号:") === 0; });
+    var secretHits = res.hits.filter(function(h){ return h === "敏感串命中"; });
+    var patHits = res.hits.filter(function(h){ return h === "PAT 疑似泄露"; });
+
+    if(res.ok){
+      pill.className = "pill pill-green";
+      pill.textContent = "通过 · hits=[]";
+      out.className = "privacy-result";
+      out.innerHTML = '<span aria-hidden="true">✓</span> 隐私自检通过：真实姓名 / 学号 / 敏感串 / PAT 模式均未命中';
+    } else {
+      pill.className = "pill pill-err";
+      pill.textContent = "未通过 · 已中止下载";
+      out.className = "privacy-result fail";
+      out.innerHTML = '<span aria-hidden="true">✗</span> 隐私自检未通过：' + (privacyTampered ? "反例命中，已中止下载（与真实导出 gate 一致）" : "命中敏感内容，已中止下载");
+    }
+
+    function item(label, hits, okText){
+      var ok = hits.length === 0;
+      var val = ok ? okText : hits.join("、");
+      return '<li class="priv-item' + (ok ? "" : " fail") + '">' +
+        '<span class="priv-left"><span class="priv-ico" aria-hidden="true">' + (ok ? "✓" : "!") + '</span><span>' + label + '</span></span>' +
+        '<b>' + esc(val) + '</b></li>';
+    }
+    list.innerHTML =
+      item("真实姓名（5 项）", nameHits, "0 命中") +
+      item("学号（5 项）", idHits, "0 命中") +
+      item("敏感串探针（1 项，虚构哨兵）", secretHits, "0 命中") +
+      item("PAT 正则扫描", patHits, "未命中");
+
+    var tamperBtn = byId("a5Tamper");
+    tamperBtn.textContent = privacyTampered ? "恢复真实档案包自检" : "反例：注入明文姓名（仅内存）";
+    tamperBtn.setAttribute("aria-pressed", privacyTampered ? "true" : "false");
+    var th = byId("a5TamperHint");
+    if(th){
+      th.innerHTML = privacyTampered
+        ? "反例生效：内存副本 <code>roster.json</code> 追加了明文「虚构学生甲」，真实档案包与下载内容未被修改；<code>privacyCheck</code> 返回 <code>ok:false</code>，下载按钮已禁用。"
+        : "仅用于验证自检会真实拦截：向内存副本追加一条明文姓名，不修改真实档案包、不写入下载。自检未通过时下载会被中止（对齐 <code>classflow.js:exportArchive</code> 的 gate）。";
+    }
+    applyDownloadState();
+  }
+
+  function applyDownloadState(){
+    var all = byId("a5DownloadAll");
+    if(all){
+      all.disabled = !downloadsAllowed;
+      all.setAttribute("aria-disabled", downloadsAllowed ? "false" : "true");
+    }
+    Array.prototype.forEach.call(document.querySelectorAll("[data-file-download]"), function(b){
+      b.disabled = !downloadsAllowed;
+      b.setAttribute("aria-disabled", downloadsAllowed ? "false" : "true");
+    });
+    var dbtn = byId("fileDialogDownload");
+    if(dbtn) dbtn.disabled = !downloadsAllowed;
+  }
+
+  function downloadArchiveFile(name, quiet){
+    if(!downloadsAllowed){ toast("隐私自检未通过：下载已中止，请先恢复真实档案包自检"); return; }
+    if(!archive) return;
+    var p = archive.base + name;
+    if(archive.files[p] == null){ toast("未找到文件：" + name); return; }
+    var ok = downloadText(name, archive.files[p], /\.json$/.test(name) ? "application/json" : "text/csv");
+    if(ok){ if(!quiet) toast("已下载 " + name); }
+    else { toast("下载失败：" + name + "（请检查浏览器下载权限）"); }
+  }
+
+  function downloadAllArchive(){
+    if(!downloadsAllowed){ toast("隐私自检未通过：下载已中止，请先恢复真实档案包自检"); return; }
+    var order = FILE_ORDER.slice();
+    order.forEach(function(name, i){
+      setTimeout(function(){ if(downloadsAllowed) downloadArchiveFile(name, true); }, i * 260);
+    });
+    setStatus(byId("a5Status"), "正在逐个下载 9 个文件… 若浏览器询问「允许下载多个文件」，请点允许；也可在文件列表逐个下载。", "info");
+    toast("开始下载 9 个文件（全部虚构样本）");
+    setTimeout(function(){
+      if(downloadsAllowed && !privacyTampered){
+        setStatus(byId("a5Status"), "已触发 9 个下载：manifest.json、roster.json、roster.csv、attendance.csv、danmaku.csv、questions.json、answers.csv、stats.json、stats.csv。若被浏览器拦截，请允许后重试或逐个下载。", "ok");
+      }
+    }, order.length * 260 + 160);
+  }
+
+  function openFileDialog(name){
+    if(!archive) return;
+    var p = archive.base + name;
+    if(archive.files[p] == null){ toast("未找到文件：" + name); return; }
+    dialogFile = name;
+    var meta = FILE_META[name] || { type:"", kind:"" };
+    byId("fileDialogTitle").textContent = name;
+    byId("fileDialogMeta").textContent = (meta.type ? meta.type + " · " + meta.kind + " · " : "") + bytesOf(archive.files[p]) + " B";
+    byId("fileDialogNote").textContent = fileNote(name);
+    byId("fileDialogPre").textContent = archive.files[p];
+    byId("fileDialogPath").textContent = p;
+    byId("fileDialogDownload").disabled = !downloadsAllowed;
+    if(fileDialog && typeof fileDialog.showModal === "function"){
+      if(!fileDialog.open) fileDialog.showModal();
+    } else if(fileDialog){
+      fileDialog.setAttribute("open","");
+    }
+  }
+  function closeFileDialog(){
+    if(!fileDialog) return;
+    if(typeof fileDialog.close === "function" && fileDialog.open) fileDialog.close();
+    else fileDialog.removeAttribute("open");
+    dialogFile = null;
+  }
+  function wireA5(){
+    byId("a5Files").addEventListener("click", function(e){
+      var btn = e.target && e.target.closest ? e.target.closest("button[data-file-view],button[data-file-download]") : null;
+      if(!btn) return;
+      if(btn.hasAttribute("data-file-view")) openFileDialog(btn.getAttribute("data-file-view"));
+      else downloadArchiveFile(btn.getAttribute("data-file-download"));
+    });
+    byId("a5DownloadAll").addEventListener("click", downloadAllArchive);
+    byId("a5Tamper").addEventListener("click", function(){
+      privacyTampered = !privacyTampered;
+      runPrivacy();
+      toast(privacyTampered
+        ? "反例已注入：privacyCheck 返回未通过，下载已中止（仅内存）"
+        : "已恢复真实档案包：隐私自检通过，下载恢复");
+    });
+    byId("fileDialogClose").addEventListener("click", closeFileDialog);
+    byId("fileDialogClose2").addEventListener("click", closeFileDialog);
+    byId("fileDialogDownload").addEventListener("click", function(){
+      if(dialogFile) downloadArchiveFile(dialogFile);
+    });
+    if(fileDialog){
+      fileDialog.addEventListener("click", function(e){ if(e.target === fileDialog) closeFileDialog(); });
+      fileDialog.addEventListener("close", function(){ dialogFile = null; });
+    }
+  }
+
+  function initA5(){
+    archive = buildDemoPack();
+    renderA5Files();
+    renderA5Checks();
+    runPrivacy();
+  }
+
+  /* =========================================================
+     8. 启动
+     ========================================================= */
+  function initDemo(){
+    setCoreBadge(true);
+    wireA1();
+    wireA4();
+    initA5();
+    wireA5();
+    window.__classflowDemo = {
+      core: Core,
+      fixture: DEMO,
+      getArchive: function(){ return archive; },
+      getStats: function(){ return currentStats; },
+      getA1: function(){ return a1Result; },
+      getPrivacy: function(){ return lastPrivacy; },
+      getLastCsv: function(){ return lastCsv; },
+      isA4Empty: function(){ return a4Empty; },
+      isPrivacyTampered: function(){ return privacyTampered; },
+      coreReady: coreReady
+    };
+  }
+
+  wireTabs();
+  if(!coreReady){
+    handleCoreMissing();
+  } else {
+    initDemo();
+  }
+  initViewFromUrl();
+})();
+</script>
+</body>
+</html>
